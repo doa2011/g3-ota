@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://doa2011.github.io/g3-ota/schema/manifest.schema.json",
+  "title": "G3 OTA manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "model",
+    "channel",
+    "build",
+    "components"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "model": {
+      "const": "BRY88BBA15G"
+    },
+    "channel": {
+      "enum": [
+        "stable",
+        "beta",
+        "dev"
+      ]
+    },
+    "build": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "changelog": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "maxLength": 300
+      }
+    },
+    "compatibility": {
+      "type": "object"
+    },
+    "components": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "esp32": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "size",
+            "sha256",
+            "url"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 32
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+            },
+            "format": {
+              "enum": [
+                "signed",
+                "raw"
+              ]
+            }
+          }
+        },
+        "mcu": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "size",
+            "sha256",
+            "url"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 32
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+            },
+            "format": {
+              "enum": [
+                "signed",
+                "raw"
+              ]
+            }
+          }
+        },
+        "sense": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "size",
+            "sha256",
+            "url"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 32
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+            },
+            "format": {
+              "enum": [
+                "signed",
+                "raw"
+              ]
+            }
+          }
+        },
+        "font": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "size",
+            "sha256",
+            "url"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 32
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+            },
+            "format": {
+              "enum": [
+                "signed",
+                "raw"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
