@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "model": "BRY88BBA15G",
+  "channel": "dev",
+  "build": 46464487331,
+  "components": {
+    "esp32": {
+      "version": "1.0.0-09a31f",
+      "size": 1338720,
+      "sha256": "43d5c6d63fd878830bda1418c49ac3b22614d0fa6a0252391b92cc4ad2c0fa27",
+      "url": "build-46464487331/daikin_BRY88BBA15G.ota.bin.raw",
+      "format": "raw"
+    },
+    "mcu": {
+      "version": "0.0.0-477f94",
+      "size": 421888,
+      "sha256": "75ace2d8230ecd231d382666cedf257003abb63dcccce37637c0dce6a075e477",
+      "url": "build-46464487331/screen_firmware.bin"
+    }
+  },
+  "compatibility": {
+    "esp32_commit": "09a31fe13f2362cc6ad28249bcb0d04d56f2c8d4",
+    "mcu_commit": "477f9428ebaad717e253f30b4c80148513300ebc",
+    "frontend_commit": "d664928d2ef9d4967a2a284e3d1c0a33df933814"
+  },
+  "changelog": [
+    "CI-verified paired dev candidate; hardware validation pending.",
+    "ESP32 raw is download-only. Online ESP32 installation requires trusted signature.",
+    "MCU resource update is separate from Sense pack; generate the pack locally."
+  ]
+}
