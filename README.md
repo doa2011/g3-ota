@@ -1,0 +1,58 @@
+# G3 OTA Release Repository
+
+This repository hosts immutable firmware and resource artifacts for the BRY88BBA15G custom update catalog.
+
+## Public catalog URL
+
+Once GitHub Pages is enabled with **Settings → Pages → Build and deployment → Source: GitHub Actions**, the development catalog will be served at:
+
+`https://doa2011.github.io/g3-ota/g3/dev/manifest.json`
+
+Stable and beta channels use the same layout:
+
+- `g3/stable/manifest.json`
+- `g3/beta/manifest.json`
+- `g3/dev/manifest.json`
+
+A catalog is intentionally absent until the first real, tested release is published. Do not create a fake manifest or placeholder firmware.
+
+## Layout
+
+Each manifest references immutable, build-numbered assets, for example:
+
+```
+site/
+  index.html
+  .nojekyll
+  g3/
+    dev/
+      manifest.json
+      build-1029/
+        firmware.ota.bin.signed
+        screen_firmware.bin
+        sense.pack
+```
+
+Publish the asset directory first and update `manifest.json` last. Never replace files inside an existing build directory.
+
+## Manifest contract
+
+- `schema` is 1.
+- `model` is `BRY88BBA15G`.
+- `channel` is `stable`, `beta`, or `dev`.
+- `build` is a monotonically increasing integer.
+- `components` contains one or more of `esp32`, `mcu`, `sense`, `font`.
+- Every component declares `version`, `size`, `sha256`, and a safe relative `url`.
+- ESP32 online installation accepts only a `PHOTA001` signed package with `format: "signed"`. Raw ESP images are download-only and must never be sent to the signed OTA endpoint.
+- MCU images are checked against the current device installer size and MCU installation protocol.
+- SHA-256 detects transfer or storage corruption. It does **not** authenticate a publisher. ESP32 signature verification against a key already trusted by the device remains mandatory.
+
+See [manifest schema](schema/manifest.schema.json) and [release procedure](docs/RELEASE.md).
+
+## Security
+
+Never commit private signing keys, access tokens, device passwords, or signing secrets. Public verification keys may be committed after they have been reviewed and enrolled in a firmware release. Keep the existing upstream OTA key trusted during migration.
+
+## Current status
+
+The repository is initialized for catalog hosting and validation. The first catalog will be published only after the G3 release-signing key is enrolled in firmware and a complete ESP32/MCU release passes CI and hardware validation.
