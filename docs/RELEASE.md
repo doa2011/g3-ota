@@ -52,4 +52,6 @@ The MCU path must continue through the existing screen image upload, stage/insta
 
 ## 5. Current limitations
 
-This repository currently provides a validated static hosting site and catalog contract. It does not yet hold a signing private key, firmware artifacts, an automatically generated release manifest, or a cross-repository CI publishing credential. Those are added only after the custom public key has been reviewed and enrolled in a device firmware build.
+Dev releases are automatically collected from source-repository immutable prereleases. Only approved successful push runs are exported; PR merge builds are rejected. The collector matches MCU commit to the ESP32 screen-source lock and validates the firmware identities and hashes. Build numbers are ESP32 push run IDs; existing assets are never overwritten. GitHub Actions polls twice per hour. Source exporter branch defaults are the current Sense HD ESP32 and MCU branches; set repository variable G3_DEV_BRANCH in the corresponding source repo to select a new approved branch. The first export is backfilled from the latest successful push on that branch.
+
+Dev raw ESP32 is download-only (format=raw); the device still requires a trusted PHOTA001 signature for online installation. No signing private key is stored or created by this flow. Stable/beta remain manual acceptance channels. No HTC-derived asset packs are distributed without permission.

@@ -39,4 +39,19 @@ class CatalogValidationTests(unittest.TestCase):
     def test_rejects_non_exact_mcu_size(self):
         self.data["components"]["mcu"]["size"]=421887;self.write()
         with self.assertRaises(ValueError): validate_manifest(self.manifest)
+    def test_raw_esp_is_dev_download_only(self):
+        raw=self.asset.parent/"firmware.ota.bin.raw"
+        raw.write_bytes(b"\xe9"+bytes(127))
+        entry={"version":"1.0.0-test","size":128,"sha256":hashlib.sha256(raw.read_bytes()).hexdigest(),"url":"build-1/firmware.ota.bin.raw","format":"raw"}
+        self.data["components"]["esp32"]=entry;self.write()
+        self.assertEqual(validate_manifest(self.manifest)["components"]["esp32"]["format"],"raw")
+        for channel in ("stable","beta"):
+            dst=self.root/"g3"/channel
+            import shutil
+            shutil.copytree(self.channel,dst)
+            self.data["channel"]=channel
+            (dst/"manifest.json").write_text(json.dumps(self.data))
+            with self.assertRaises(ValueError): validate_manifest(dst/"manifest.json")
+        self.data["channel"]="dev";entry["format"]="signed";self.write()
+        with self.assertRaises(ValueError): validate_manifest(self.manifest)
 if __name__=="__main__": unittest.main()

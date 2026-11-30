@@ -52,6 +52,15 @@ def validate_manifest(path: Path):
         if hashlib.sha256(asset.read_bytes()).hexdigest() != digest:
             fail(f"{path}: {kind} SHA256 mismatch")
         if kind == "esp32":
+            # Dev raw candidate is downloadable only; WebUI deliberately
+            # offers install exclusively for format=signed. Stable/beta
+            # require signed envelopes as before.
+            if item.get("format") == "raw":
+                if channel != "dev" or not url.endswith(".ota.bin.raw") or size > 0x1E0000:
+                    fail(f"{path}: raw ESP32 is dev download-only")
+                if asset.read_bytes()[0] != 0xE9:
+                    fail(f"{path}: invalid ESP32 raw image magic")
+                continue
             if item.get("format") != "signed" or not url.endswith(".signed"):
                 fail(f"{path}: only signed ESP32 packages may be published for online install")
             blob = asset.read_bytes()

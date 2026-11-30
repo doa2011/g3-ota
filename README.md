@@ -55,4 +55,4 @@ Never commit private signing keys, access tokens, device passwords, or signing s
 
 ## Current status
 
-The repository is initialized for catalog hosting and validation. The first catalog will be published only after the G3 release-signing key is enrolled in firmware and a complete ESP32/MCU release passes CI and hardware validation.
+GitHub Pages is deployed. Dev publication is automatic from approved, successful **push** builds only. The paired MCU commit must equal the ESP32 screen-source lock; the embedded frontend lock must also match its build manifest. The source repositories export immutable prereleases with their own scoped GITHUB_TOKEN. Pages collects the newest compatible pair every 30 minutes (or on workflow dispatch), verifies every asset, persists the build, and publishes the manifest. No cross-repo PAT is required. Dev candidates are CI-tested, not necessarily hardware-tested. Raw ESP32 remains download-only in Dev. Signed online ESP32 installation and beta/stable promotion require separate key enrollment and hardware acceptance. HTC-derived Sense packs are not publicly redistributed; use the local converter.

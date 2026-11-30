@@ -8,25 +8,42 @@ on:
       - ".github/workflows/pages.yml"
       - "schema/**"
   workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
   group: g3-ota-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   validate:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Collect newest compatible verified dev release
+        run: python scripts/sync_dev.py site
       - name: Validate manifests and assets
         run: python scripts/validate_catalog.py site
       - name: Run validator tests
         run: python -m unittest discover -s tests -v
+      - name: Persist immutable assets and catalog
+        run: |
+          if [ -d site/g3/dev ]; then git add site/g3/dev; fi
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'release(g3): publish verified paired dev firmware'
+            git push origin HEAD:main
+          fi
       - uses: actions/configure-pages@v5
         with:
           enablement: true
