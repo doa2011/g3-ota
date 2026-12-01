@@ -1,27 +1,32 @@
-# Local G3 Dev signing (key 2)
+# G3 Dev cloud signing (key 2)
 
-The matching P-256 private key must remain on the owner's machine, outside the checkout. Do not paste it into chat, commit it, or transfer it into Actions. Existing G3 Sense HD firmware already includes model 6/key 2. Keep key 1.
+Recommended: sign on GitHub-hosted runners. No personal computer needs to remain on. The private key is never committed as a file and is never sent to the OTA server.
 
-## Windows setup
+## One-time setup
 
-Install Python 3.10+ and GitHub CLI (`gh`), authenticate locally with `gh auth login` using the owner account. Clone this repository and review the signing code before running. Install the pinned dependency:
+The trusted export workflow is in the public source repository `doa2011/iotcloud-community-firmware`. Its signing job runs only from the default `main` workflow definition after a successful push build on the approved G3 development branch, or from its scheduled retry. It verifies the exact source workflow run, build artifact, G3 target keyring, paired MCU lock and binary hashes before signing.
+
+Create a GitHub Actions Environment named `g3-dev-signing` in `doa2011/iotcloud-community-firmware`:
+
+- Settings -> Environments -> New environment -> `g3-dev-signing`.
+- Deployment branches: selected branches only, `main`.
+- Do not add required reviewers if fully unattended signing is desired.
+- Add an environment secret named `G3_RELEASE_PRIVATE_KEY`. Its value is the complete PEM contents, including the BEGIN/END lines.
+
+The repository is public, but the environment secret is encrypted and is not visible in repository contents or to visitors. Access is limited to the signing job that references this environment. Protect the `main` branch and review changes to `.github/workflows/g3-dev-export.yml`; anyone able to change trusted workflow code on main could potentially misuse the secret. Secrets are not supplied to fork pull-request workflows.
+
+The source repository's existing workflow token has only the permissions needed to read the completed build artifact and create the signed prerelease in that same repository. The OTA catalog polls the signed release and verifies the envelope before making it available to devices.
+
+## Local fallback
+
+If cloud signing is not enabled, the PEM may be kept outside the checkout and used locally:
 
 ```powershell
 py -m pip install -r requirements-signing.txt
-py scripts/sign_dev_local.py --key "D:\\keys\\g3-release.pem" --check
-py scripts/sign_dev_local.py --key "D:\\keys\\g3-release.pem"
+py scripts/sign_dev_local.py --key "C:\\Users\\Lee\\g3-release.pem" --check
+py scripts/sign_dev_local.py --key "C:\\Users\\Lee\\g3-release.pem"
 ```
 
-Replace the example path with the existing key path. --check performs full signing and verification without publishing. The second command creates an immutable signed prerelease. No key is printed or copied. Only the signed binary is uploaded.
+For CI-only testing, the signer accepts `--key-env G3_RELEASE_PRIVATE_KEY`; it loads the PEM directly from process memory and does not write a key file.
 
-For automatic signing, run the included PowerShell installer from the reviewed checkout:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/register-local-signer.ps1 -KeyPath "D:\keys\g3-release.pem"
-```
-
-It runs the local signing preflight and registers a task every 15 minutes under the current logged-in user, with the reviewed checkout as its working directory. Do not automatically pull/execute new source on the signer host. Keep the signing host and its account protected. Stop the task to suspend signing. Change --branch only after reviewing a new approved branch. Use an isolated account/host for unattended use.
-
-The server polls every 30 minutes and verifies the signature before publishing. The catalog retains the actual firmware identity, while the signature envelope uses a canonical rc version. An already published raw build is promoted to signed without replacing old bytes. The WebUI offers online install only for signed ESP32 assets. Stable/beta require separate acceptance.
-
-If the key is unavailable or fails to match, no signed release is produced. Do not generate a replacement key with ID 2: it would not be trusted by existing devices. For loss of the original key, use a separately reviewed key rotation and manual enrollment procedure. No device-side verification bypass.
+Never commit the PEM, add it as a normal repository file, paste it into chat, or put it in workflow logs. Do not generate a replacement Key ID 2 key: existing devices trust the enrolled public key.

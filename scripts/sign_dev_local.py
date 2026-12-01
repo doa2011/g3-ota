@@ -1,12 +1,26 @@
 #!/usr/bin/env python3
 """Locally sign only verified G3 dev exports. The private key stays on this host."""
-import argparse, base64, hashlib, json, re, subprocess, tempfile, urllib.error
+import argparse, base64, hashlib, json, os, re, subprocess, tempfile, urllib.error
 from pathlib import Path
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from sync_dev import ESP,MCU,api,asset,choose,verified_binary,require
 from g3_signing import PUBLIC_HEX,candidate_version,sign,verify,raw_public
 
 ROOT=Path(__file__).resolve().parents[1]
+def load_private_key(path=None,env_name=None):
+    require((path is not None) != bool(env_name),"specify exactly one private-key source")
+    if env_name:
+        pem=os.environ.get(env_name,"")
+        require(bool(pem.strip()),"signing environment secret is empty or unavailable")
+        key=serialization.load_pem_private_key(pem.encode("utf-8"),password=None)
+    else:
+        resolved=path.expanduser().resolve()
+        require(not resolved.is_relative_to(ROOT),"private key must be outside repository")
+        key=serialization.load_pem_private_key(resolved.read_bytes(),password=None)
+    require(isinstance(key,ec.EllipticCurvePrivateKey) and isinstance(key.curve,ec.SECP256R1),"private key must be P-256")
+    require(raw_public(key.public_key())==PUBLIC_HEX,"private key does not match enrolled G3 key 2")
+    return key
 BRANCH="feature/g3-sense-hd-20261201"
 def gh(*args):
     return subprocess.check_output(["gh",*args],text=True)
@@ -41,14 +55,12 @@ def verify_ci_bytes(meta,image):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--key",type=Path,required=True,help="Existing locally held G3 P-256 PEM")
+    p.add_argument("--key",type=Path,help="Local P-256 PEM file; keep outside the repository")
+    p.add_argument("--key-env",help="Environment variable containing the PEM (for hosted CI secrets)")
     p.add_argument("--branch",default=BRANCH,help="Explicit approved development branch")
-    p.add_argument("--check",action="store_true",help="Sign/verify locally without publishing")
+    p.add_argument("--check",action="store_true",help="Sign/verify without publishing")
     args=p.parse_args()
-    keypath=args.key.expanduser().resolve()
-    require(not keypath.is_relative_to(ROOT),"private key must be outside repository")
-    key=serialization.load_pem_private_key(keypath.read_bytes(),password=None)
-    require(raw_public(key.public_key())==PUBLIC_HEX,"private key does not match enrolled G3 key 2")
+    key=load_private_key(args.key,args.key_env)
     pair=choose(api(ESP,"releases?per_page=30"),lambda sha:lookup(MCU,"g3-dev-mcu-"+sha))
     if not pair: print("No compatible candidate");return
     meta,release,mcu,mrelease=pair
