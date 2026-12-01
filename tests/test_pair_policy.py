@@ -31,6 +31,7 @@ class PairPolicyTests(unittest.TestCase):
     def test_wire_contract_changes_require_a_peer(self):
         self.assertTrue(requires_peer(mcu("a" * 40, ["protocol/media_wire.c"]), "mcu"))
         self.assertTrue(requires_peer(esp("b" * 40, "a" * 40, ["BRY88BBA15G/protocol/screen_link.c"]), "esp32"))
+        self.assertTrue(requires_peer(esp("b" * 40, "a" * 40, ["BRY88BBA15G/screen_services.inc"]), "esp32"))
         self.assertTrue(requires_peer(esp("b" * 40, "a" * 40, ["screen-source.lock.json"]), "esp32"))
 
     def test_missing_impact_evidence_fails_closed(self):
