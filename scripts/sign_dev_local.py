@@ -32,7 +32,7 @@ def lookup(repo,tag):
 def approved_source(meta,branch):
     sha=meta["commit"]
     run=json.loads(gh("api",f"repos/{ESP}/actions/runs/{meta['run_id']}"))
-    require(run["head_sha"]==sha and run["head_branch"]==branch and run["head_repository"]["full_name"]==ESP and run["event"]=="push" and run["path"].split("@")[0]==".github/workflows/build.yml" and run["conclusion"]=="success" and run["status"]=="completed","not an approved successful push build")
+    require(run["head_sha"]==sha and run["head_branch"]==branch and run["head_repository"]["full_name"]==ESP and run["event"] in ("push", "workflow_dispatch") and run["path"].split("@")[0]==".github/workflows/build.yml" and run["conclusion"]=="success" and run["status"]=="completed","not an approved successful source build")
     arts=json.loads(gh("api",f"repos/{ESP}/actions/runs/{meta['run_id']}/artifacts"))["artifacts"]
     require(any(a["id"]==meta["artifact_id"] and a["name"]=="daikin-g3-firmware" and a.get("digest")==meta["artifact_digest"] for a in arts),"artifact identity not verified")
     def source_file(path):
@@ -61,7 +61,7 @@ def main():
     p.add_argument("--check",action="store_true",help="Sign/verify without publishing")
     args=p.parse_args()
     key=load_private_key(args.key,args.key_env)
-    pair=choose(api(ESP,"releases?per_page=30"),lambda sha:lookup(MCU,"g3-dev-mcu-"+sha))
+    pair=choose(api(ESP,"releases?per_page=50"),api(MCU,"releases?per_page=50"))
     if not pair: print("No compatible candidate");return
     meta,release,mcu,mrelease=pair
     tag="g3-dev-signed-"+meta["commit"]
