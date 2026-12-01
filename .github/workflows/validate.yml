@@ -20,3 +20,9 @@ jobs:
       - run: node --test tests/test_sense_codec.mjs
       - name: Run validator tests
         run: python -m unittest discover -s tests -v
+      - name: Dry-run G3 peer-build coordinator against current exports
+        env:
+          DRY_RUN: "true"
+          G3_ESP32_BRANCH: feature/g3-sense-hd-20261201
+          G3_MCU_BRANCH: feature/htc-sense-hd-20261201
+        run: python scripts/g3_pair_coordinator.py
