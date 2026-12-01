@@ -68,3 +68,28 @@ def pair_is_compatible(esp_meta, mcu_meta):
         return True
     lock = esp_meta.get("screen_lock") if isinstance(esp_meta, dict) else None
     return isinstance(lock, dict) and lock.get("commit") == mcu_meta.get("commit")
+
+
+def _trusted_independent_update(esp_meta, mcu_meta, trusted_pair):
+    """Allow one independently changed component beside the already-published peer."""
+    if not isinstance(trusted_pair, dict):
+        return False
+    if (esp_meta.get("commit") == trusted_pair.get("esp32_commit")
+            and not requires_peer(mcu_meta, "mcu")):
+        return True
+    if (mcu_meta.get("commit") == trusted_pair.get("mcu_commit")
+            and not requires_peer(esp_meta, "esp32")):
+        return True
+    return False
+
+
+def pair_is_joint(esp_meta, mcu_meta, trusted_pair=None):
+    if _trusted_independent_update(esp_meta, mcu_meta, trusted_pair):
+        return False
+    return exact_pair_required(esp_meta, mcu_meta)
+
+
+def safe_pair_is_compatible(esp_meta, mcu_meta, trusted_pair=None):
+    if _trusted_independent_update(esp_meta, mcu_meta, trusted_pair):
+        return True
+    return pair_is_compatible(esp_meta, mcu_meta)
