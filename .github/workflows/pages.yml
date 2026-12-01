@@ -63,3 +63,5 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+# Trigger a fresh catalog sync after cloud signing was enabled.
