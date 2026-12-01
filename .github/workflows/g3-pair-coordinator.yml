@@ -34,7 +34,7 @@ jobs:
       - name: Decide whether a peer build is required
         env:
           G3_CI_DISPATCH_TOKEN: \${{ secrets.G3_CI_DISPATCH_TOKEN }}
-          G3_ESP32_BRANCH: \${{ vars.G3_ESP32_BRANCH || 'feature/g3-sense-hd-20261201' }}
-          G3_MCU_BRANCH: \${{ vars.G3_MCU_BRANCH || 'feature/htc-sense-hd-20261201' }}
+          G3_ESP32_BRANCH: \${{ vars.G3_ESP32_BRANCH || vars.G3_DEV_BRANCH || 'feature/g3-sense-hd-20261201' }}
+          G3_MCU_BRANCH: \${{ vars.G3_MCU_BRANCH || vars.G3_DEV_BRANCH || 'feature/htc-sense-hd-20261201' }}
           DRY_RUN: \${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
         run: python scripts/g3_pair_coordinator.py
