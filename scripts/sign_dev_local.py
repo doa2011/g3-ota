@@ -4,7 +4,7 @@ import argparse, base64, hashlib, json, re, subprocess, tempfile, urllib.error
 from pathlib import Path
 from cryptography.hazmat.primitives import serialization
 from sync_dev import ESP,MCU,api,asset,choose,verified_binary,require
-from g3_signing import PUBLIC_HEX,candidate_version,sign,verify
+from g3_signing import PUBLIC_HEX,candidate_version,sign,verify,raw_public
 
 ROOT=Path(__file__).resolve().parents[1]
 BRANCH="feature/g3-sense-hd-20261201"
@@ -21,11 +21,24 @@ def approved_source(meta,branch):
     require(run["head_sha"]==sha and run["head_branch"]==branch and run["head_repository"]["full_name"]==ESP and run["event"]=="push" and run["path"].split("@")[0]==".github/workflows/build.yml" and run["conclusion"]=="success" and run["status"]=="completed","not an approved successful push build")
     arts=json.loads(gh("api",f"repos/{ESP}/actions/runs/{meta['run_id']}/artifacts"))["artifacts"]
     require(any(a["id"]==meta["artifact_id"] and a["name"]=="daikin-g3-firmware" and a.get("digest")==meta["artifact_digest"] for a in arts),"artifact identity not verified")
-    src=json.loads(gh("api",f"repos/{ESP}/contents/common/ota/keyring.h?ref={sha}"))
-    ring=base64.b64decode(src["content"]).decode()
+    def source_file(path):
+        obj=json.loads(gh("api",f"repos/{ESP}/contents/{path}?ref={sha}"))
+        return base64.b64decode(obj["content"])
+    require(json.loads(source_file("screen-source.lock.json"))==meta["screen_lock"] and json.loads(source_file("frontend.lock.json"))==meta["frontend_lock"],"source lock mismatch")
+    ring=source_file("common/ota/keyring.h").decode()
     found=re.findall(r"\{\s*2\s*,\s*6\s*,\s*\{([^}]+)\}",ring)
     require(len(found)==1 and "".join(re.findall(r"0x([0-9a-fA-F]{2})",found[0])).lower()==PUBLIC_HEX,"target does not embed enrolled G3-only key 2")
     return run
+def verify_ci_bytes(meta,image):
+    # Do not trust a public Release's self-reported digest alone. Compare to
+    # the exact authenticated Actions run and its independently produced bytes.
+    with tempfile.TemporaryDirectory() as work:
+        subprocess.run(["gh","run","download",str(meta["run_id"]),"--repo",ESP,"--name","daikin-g3-firmware","--dir",work],check=True)
+        d=Path(work)
+        require((d/meta["file"]).read_bytes()==image,"release differs from CI artifact")
+        info=json.loads((d/"manifest-daikin-g3.json").read_text())
+        require(info["hardware_model"]=="BRY88BBA15G" and info["firmware_variant"]=="full" and info["variants"]["auto"]["version"]["git_commit"]==meta["commit"] and info["variants"]["auto"]["version"]["version"]==meta["version"] and info["frontend"]["commit"]==meta["frontend_lock"]["commit"] and info["frontend"]["sha256"]==meta["frontend_lock"]["sha256"],"CI artifact manifest mismatch")
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--key",type=Path,required=True,help="Existing locally held G3 P-256 PEM")
@@ -34,6 +47,8 @@ def main():
     args=p.parse_args()
     keypath=args.key.expanduser().resolve()
     require(not keypath.is_relative_to(ROOT),"private key must be outside repository")
+    key=serialization.load_pem_private_key(keypath.read_bytes(),password=None)
+    require(raw_public(key.public_key())==PUBLIC_HEX,"private key does not match enrolled G3 key 2")
     pair=choose(api(ESP,"releases?per_page=30"),lambda sha:lookup(MCU,"g3-dev-mcu-"+sha))
     if not pair: print("No compatible candidate");return
     meta,release,mcu,mrelease=pair
@@ -47,7 +62,7 @@ def main():
         print("Already signed and verified",tag);return
     run=approved_source(meta,args.branch)
     version=candidate_version(meta["version"],meta["commit"],run["run_number"])
-    key=serialization.load_pem_private_key(keypath.read_bytes(),password=None)
+    verify_ci_bytes(meta,image)
     blob=sign(image,version,meta["commit"],key)
     info=verify(blob,commit=meta["commit"],image=image)
     print("Verified signed candidate",meta["version"],info["version"],hashlib.sha256(blob).hexdigest())
