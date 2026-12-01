@@ -92,8 +92,10 @@ def dispatch(repo, workflow, branch, expected_sha, inputs, token, dry_run):
         print(f"DRY RUN: dispatch {repo}/{workflow} ref={branch} inputs={inputs}")
         return "dry_run"
     if not token:
-        print(f"DISPATCH REQUIRED but G3_CI_DISPATCH_TOKEN is missing: {repo}/{workflow} ref={branch}")
-        return "missing_token"
+        raise RuntimeError(
+            f"G3_CI_DISPATCH_TOKEN is missing; cannot dispatch required peer "
+            f"build {repo}/{workflow} ref={branch}"
+        )
 
     url = f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/dispatches"
     body = json.dumps({"ref": branch, "inputs": inputs or {}}).encode("utf-8")
