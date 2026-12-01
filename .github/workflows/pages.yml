@@ -31,6 +31,8 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -r requirements-signing.txt
       - name: Collect newest compatible verified dev release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python scripts/sync_dev.py site
       - name: Publish explicitly approved Sense resource
         run: python scripts/apply_sense.py site

@@ -55,7 +55,7 @@ Never commit private signing keys, access tokens, device passwords, or signing s
 
 ## Current status
 
-GitHub Pages is deployed. Dev publication is automatic from approved, successful **push** builds only. The paired MCU commit must equal the ESP32 screen-source lock; the embedded frontend lock must also match its build manifest. The source repositories export immutable prereleases with their own scoped GITHUB_TOKEN. Pages collects the newest compatible pair every 30 minutes (or on workflow dispatch), verifies every asset, persists the build, and publishes the manifest. No cross-repo PAT is required. Dev candidates are CI-tested, not necessarily hardware-tested. Raw ESP32 remains download-only in Dev. Signed online ESP32 installation and beta/stable promotion require separate key enrollment and hardware acceptance. HTC-derived Sense packs are not publicly redistributed; use the local converter.
+GitHub Pages is deployed. Dev publication is automatic from approved, successful **push** and coordinator-dispatched **workflow_dispatch** builds. Independent renderer/UI changes can publish without rebuilding the peer; changes to the cross-component screen protocol, OTA, or media contract require an exact ESP32 screen-source lock and a matching MCU build. The source repositories export immutable prereleases with their own scoped GITHUB_TOKEN. The pair coordinator checks every 10 minutes and dispatches only a missing required peer build; Pages collects and verifies the newest safe pair every 30 minutes (or on workflow dispatch), persists immutable assets, and publishes the manifest last. Cross-repository dispatch uses the optional G3_CI_DISPATCH_TOKEN secret in this repository. Dev candidates are CI-tested, not necessarily hardware-tested. Raw ESP32 remains download-only in Dev. Signed online ESP32 installation and beta/stable promotion require separate key enrollment and hardware acceptance. HTC-derived Sense packs are not publicly redistributed; use the local converter.
 
 ### G3 ESP32 signed Dev publication
 
@@ -64,3 +64,6 @@ The current Sense HD ESP32 already trusts model-scoped key 2; the original key 1
 ## Sense resources
 
 Mobile personal-use conversion: https://doa2011.github.io/g3-ota/sense-builder/ . The browser fetches original pinned PNGs directly from their source, verifies Git blob hashes and builds the pack in local memory. No source PNGs or converted proprietary package are hosted here. Canvas resizing can differ from the Python reference. Public catalog publication requires explicit redistribution evidence; see `docs/SENSE-PUBLICATION.md`.
+
+
+See [G3 paired-build and independent-release policy](docs/PAIR-BUILD.md) for the path-based dependency rules, coordinator behavior, and one-time dispatch credential.

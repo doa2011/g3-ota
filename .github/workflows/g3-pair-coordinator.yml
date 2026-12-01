@@ -1,0 +1,41 @@
+name: Coordinate G3 paired component builds
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report required peer builds without dispatching them
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g3-pair-coordinator
+  cancel-in-progress: false
+
+jobs:
+  coordinate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-signing.txt
+      - name: Decide whether a peer build is required
+        env:
+          G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          G3_ESP32_BRANCH: ${{ vars.G3_ESP32_BRANCH || 'feature/g3-sense-hd-20261201' }}
+          G3_MCU_BRANCH: ${{ vars.G3_MCU_BRANCH || 'feature/htc-sense-hd-20261201' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: python scripts/g3_pair_coordinator.py
