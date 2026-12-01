@@ -83,6 +83,11 @@ def validate_manifest(path: Path):
                 verify(blob,commit=commit)
         elif kind == "mcu" and not url.endswith(".bin"):
             fail(f"{path}: MCU image must be a .bin file")
+        elif kind == "sense":
+            from sense_pack import validate_pack
+            if not url.endswith(".pack"):
+                fail(f"{path}: invalid Sense asset suffix")
+            validate_pack(asset.read_bytes())
     return data
 
 def main():

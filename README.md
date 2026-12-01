@@ -60,3 +60,7 @@ GitHub Pages is deployed. Dev publication is automatic from approved, successful
 ### G3 ESP32 signed Dev publication
 
 The current Sense HD ESP32 already trusts model-scoped key 2; the original key 1 remains unchanged. Keep the matching private PEM outside this repo and on the owner's signing machine. See `docs/LOCAL-SIGNING.md` for setup. The local signer validates exact successful push CI, target keyring, raw image, paired MCU lock and hashes, and emits a separate immutable signed prerelease. The collector verifies the P-256 signature and exact payload, promotes the same build to signed, and retains the last signed pair until a newer signed pair exists. No signing key in GitHub or workflow logs.
+
+## Sense resources
+
+Mobile personal-use conversion: https://doa2011.github.io/g3-ota/sense-builder/ . The browser fetches original pinned PNGs directly from their source, verifies Git blob hashes and builds the pack in local memory. No source PNGs or converted proprietary package are hosted here. Canvas resizing can differ from the Python reference. Public catalog publication requires explicit redistribution evidence; see `docs/SENSE-PUBLICATION.md`.
