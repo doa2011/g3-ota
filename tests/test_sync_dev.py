@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from sync_dev import choose, MCU
+from pair_policy import pair_is_joint
 
 
 def esp(run, sha, lock, paths=(), unknown=False):
@@ -89,6 +90,29 @@ class PairTests(unittest.TestCase):
         m = mcu(1, "a" * 40, ["src/ui.c"])
         with self.assertRaisesRegex(ValueError, "invalid paired lock"):
             choose([e], [m], load)
+
+
+    def test_legacy_published_esp_can_pair_with_independent_new_mcu(self):
+        e = esp(22, "b" * 40, "a" * 40, unknown=True)
+        m = mcu(23, "c" * 40, ["src/sense_animation.c"])
+        baseline = {"esp32_commit": "b" * 40, "mcu_commit": "a" * 40}
+        pair = choose([e], [m], load, trusted_pair=baseline)
+        self.assertIsNotNone(pair)
+        self.assertFalse(pair_is_joint(pair[0], pair[2], baseline))
+
+    def test_legacy_published_mcu_can_pair_with_independent_new_esp(self):
+        e = esp(23, "b" * 40, "a" * 40, ["BRY88BBA15G/weather.cpp"])
+        m = mcu(22, "a" * 40, unknown=True)
+        baseline = {"esp32_commit": "old-esp", "mcu_commit": "a" * 40}
+        pair = choose([e], [m], load, trusted_pair=baseline)
+        self.assertIsNotNone(pair)
+        self.assertFalse(pair_is_joint(pair[0], pair[2], baseline))
+
+    def test_legacy_baseline_does_not_allow_a_joint_mcu_change(self):
+        e = esp(22, "b" * 40, "a" * 40, unknown=True)
+        m = mcu(23, "c" * 40, ["protocol/media_wire.c"])
+        baseline = {"esp32_commit": "b" * 40, "mcu_commit": "a" * 40}
+        self.assertIsNone(choose([e], [m], load, trusted_pair=baseline))
 
 
 if __name__ == "__main__":
