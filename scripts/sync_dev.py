@@ -10,7 +10,7 @@ from pathlib import Path
 
 from validate_catalog import validate_manifest
 from g3_signing import verify as verify_signed
-from pair_policy import exact_pair_required, pair_is_compatible
+from pair_policy import pair_is_joint, safe_pair_is_compatible
 
 ESP = "doa2011/iotcloud-community-firmware"
 MCU = "doa2011/iotcloud-bry88bba15g-screenmcu"
@@ -90,7 +90,7 @@ def metadata(repo, kind, release):
     return meta
 
 
-def choose(esp_releases, mcu_releases, load=metadata):
+def choose(esp_releases, mcu_releases, load=metadata, trusted_pair=None):
     """Choose the newest safe pair.
 
     Independent changes may be published as one manifest update without
@@ -120,7 +120,7 @@ def choose(esp_releases, mcu_releases, load=metadata):
     pairs = []
     for esp, esp_release in esp_candidates:
         for mcu, mcu_release in mcu_candidates:
-            if not pair_is_compatible(esp, mcu):
+            if not safe_pair_is_compatible(esp, mcu, trusted_pair):
                 continue
             score = (
                 max(esp["run_id"], mcu["run_id"]),
@@ -162,13 +162,13 @@ def main(root):
     channel = root / "g3" / "dev"
     manifest = channel / "manifest.json"
     old = json.loads(manifest.read_text()) if manifest.exists() else None
-    pair = choose(api(ESP, "releases?per_page=50"), api(MCU, "releases?per_page=50"))
+    pair = choose(api(ESP, "releases?per_page=50"), api(MCU, "releases?per_page=50"), trusted_pair=(old or {}).get("compatibility", {}))
     if not pair:
         print("No compatible candidate pair; retaining the current catalog")
         return
 
     esp, esp_release, mcu, mcu_release = pair
-    joint = exact_pair_required(esp, mcu)
+    joint = pair_is_joint(esp, mcu, old_compat)
     old_compat = old.get("compatibility", {}) if old else {}
     same_pair = bool(
         old
