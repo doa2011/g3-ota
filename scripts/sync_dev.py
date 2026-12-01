@@ -26,14 +26,15 @@ def require(ok, msg):
 def get(url, limit=4 * 1024 * 1024):
     require(url.startswith(("https://api.github.com/repos/", "https://github.com/")),
             "unexpected source URL")
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "g3-ota-catalog/1",
-            "Accept": "application/vnd.github+json" if "api.github.com" in url
-            else "application/octet-stream",
-        },
-    )
+    headers = {
+        "User-Agent": "g3-ota-catalog/1",
+        "Accept": "application/vnd.github+json" if "api.github.com" in url
+        else "application/octet-stream",
+    }
+    token = __import__("os").environ.get("G3_CI_DISPATCH_TOKEN", "")
+    if "api.github.com" in url and token:
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=45) as response:
         require(response.geturl().startswith("https://"), "insecure asset redirect")
         data = response.read(limit + 1)
