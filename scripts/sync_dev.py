@@ -162,14 +162,14 @@ def main(root):
     channel = root / "g3" / "dev"
     manifest = channel / "manifest.json"
     old = json.loads(manifest.read_text()) if manifest.exists() else None
-    pair = choose(api(ESP, "releases?per_page=50"), api(MCU, "releases?per_page=50"), trusted_pair=(old or {}).get("compatibility", {}))
+    old_compat = old.get("compatibility", {}) if old else {}
+    pair = choose(api(ESP, "releases?per_page=50"), api(MCU, "releases?per_page=50"), trusted_pair=old_compat)
     if not pair:
         print("No compatible candidate pair; retaining the current catalog")
         return
 
     esp, esp_release, mcu, mcu_release = pair
     joint = pair_is_joint(esp, mcu, old_compat)
-    old_compat = old.get("compatibility", {}) if old else {}
     same_pair = bool(
         old
         and old_compat.get("esp32_commit") == esp["commit"]
