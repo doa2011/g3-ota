@@ -56,3 +56,7 @@ Never commit private signing keys, access tokens, device passwords, or signing s
 ## Current status
 
 GitHub Pages is deployed. Dev publication is automatic from approved, successful **push** builds only. The paired MCU commit must equal the ESP32 screen-source lock; the embedded frontend lock must also match its build manifest. The source repositories export immutable prereleases with their own scoped GITHUB_TOKEN. Pages collects the newest compatible pair every 30 minutes (or on workflow dispatch), verifies every asset, persists the build, and publishes the manifest. No cross-repo PAT is required. Dev candidates are CI-tested, not necessarily hardware-tested. Raw ESP32 remains download-only in Dev. Signed online ESP32 installation and beta/stable promotion require separate key enrollment and hardware acceptance. HTC-derived Sense packs are not publicly redistributed; use the local converter.
+
+### G3 ESP32 signed Dev publication
+
+The current Sense HD ESP32 already trusts model-scoped key 2; the original key 1 remains unchanged. Keep the matching private PEM outside this repo and on the owner's signing machine. See `docs/LOCAL-SIGNING.md` for setup. The local signer validates exact successful push CI, target keyring, raw image, paired MCU lock and hashes, and emits a separate immutable signed prerelease. The collector verifies the P-256 signature and exact payload, promotes the same build to signed, and retains the last signed pair until a newer signed pair exists. No signing key in GitHub or workflow logs.

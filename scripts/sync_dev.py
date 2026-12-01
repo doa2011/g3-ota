@@ -3,6 +3,7 @@
 import hashlib, json, re, sys, urllib.request, urllib.error
 from pathlib import Path
 from validate_catalog import validate_manifest
+from g3_signing import verify as verify_signed
 
 ESP="doa2011/iotcloud-community-firmware"
 MCU="doa2011/iotcloud-bry88bba15g-screenmcu"
@@ -80,23 +81,46 @@ def main(root):
     if not pair: print("No compatible pair exported yet; retaining catalog");return
     esp,er,mcu,mr=pair
     build=esp["run_id"]
-    if old and old["build"]>=build:
-        validate_manifest(manifest); print("Already published or newer catalog retained");return
+    if old and old["build"]>build:
+        validate_manifest(manifest); print("Newer catalog retained");return
+    tag="g3-dev-signed-"+esp["commit"]
+    try: sr=api(ESP,"releases/tags/"+tag)
+    except urllib.error.HTTPError as e:
+        if e.code!=404:raise
+        sr=None
+    old_signed=bool(old and old["components"]["esp32"].get("format")=="signed")
+    if old and old["build"]==build and (old_signed or sr is None):
+        validate_manifest(manifest);print("Already published");return
+    if old_signed and sr is None:
+        validate_manifest(manifest);print("Retaining last signed candidate until new signing completes");return
     folder=channel/f"build-{build}"
-    require(not folder.exists(),"immutable build directory already exists")
     binaries=[(esp,verified_binary(ESP,er,esp)),(mcu,verified_binary(MCU,mr,mcu))]
-    folder.mkdir(parents=True)
+    # A raw build can be upgraded to signed without changing existing files.
+    signed=None
+    if sr is not None:
+        require(sr["tag_name"]==tag and sr["prerelease"] and not sr["draft"],"invalid signed release")
+        signed=asset(ESP,sr,"daikin_BRY88BBA15G.ota.bin.signed",0x1e0000+192)
+        verify_signed(signed,commit=esp["commit"],image=binaries[0][1])
+    folder.mkdir(parents=True,exist_ok=True)
     components={}
+    def immutable(path,data):
+        if path.exists():require(path.read_bytes()==data,"immutable asset differs")
+        else:path.write_bytes(data)
     for meta,data in binaries:
-        (folder/meta["file"]).write_bytes(data)
+        immutable(folder/meta["file"],data)
         item={k:meta[k] for k in ("version","size","sha256")}
         item["url"]=f"build-{build}/"+meta["file"]
         if meta["kind"]=="esp32": item["format"]="raw"
         components[meta["kind"]]=item
-    (folder/"provenance.json").write_text(json.dumps({"esp32":esp,"mcu":mcu},indent=2)+"\n")
+    immutable(folder/"provenance.json",(json.dumps({"esp32":esp,"mcu":mcu},indent=2)+"\n").encode())
+    if signed is not None:
+        name="daikin_BRY88BBA15G.ota.bin.signed"
+        signed_folder=channel/f"signed-{build}";signed_folder.mkdir(exist_ok=True)
+        immutable(signed_folder/name,signed)
+        components["esp32"]={"version":esp["version"],"size":len(signed),"sha256":hashlib.sha256(signed).hexdigest(),"url":f"signed-{build}/"+name,"format":"signed"}
     result={"schema":1,"model":"BRY88BBA15G","channel":"dev","build":build,"components":components,
         "compatibility":{"esp32_commit":esp["commit"],"mcu_commit":mcu["commit"],"frontend_commit":esp["frontend_lock"]["commit"]},
-        "changelog":["CI-verified paired dev candidate; hardware validation pending.","ESP32 raw is download-only. Online ESP32 installation requires trusted signature.","MCU resource update is separate from Sense pack; generate the pack locally."]}
+        "changelog":["CI-verified paired dev candidate; hardware validation pending.",("ESP32 online install: G3 key 2 signature verified." if signed is not None else "ESP32 raw is download-only. Online ESP32 installation requires trusted signature."),"MCU resource update is separate from Sense pack; generate the pack locally."]}
     # Validate temporary manifest in the same directory before publishing it.
     temp=channel/".manifest.new"
     temp.write_text(json.dumps(result,indent=2)+"\n")

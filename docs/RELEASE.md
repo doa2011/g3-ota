@@ -55,3 +55,7 @@ The MCU path must continue through the existing screen image upload, stage/insta
 Dev releases are automatically collected from source-repository immutable prereleases. Only approved successful push runs are exported; PR merge builds are rejected. The collector matches MCU commit to the ESP32 screen-source lock and validates the firmware identities and hashes. Build numbers are ESP32 push run IDs; existing assets are never overwritten. GitHub Actions polls twice per hour. Source exporter branch defaults are the current Sense HD ESP32 and MCU branches; set repository variable G3_DEV_BRANCH in the corresponding source repo to select a new approved branch. The first export is backfilled from the latest successful push on that branch.
 
 Dev raw ESP32 is download-only (format=raw); the device still requires a trusted PHOTA001 signature for online installation. No signing private key is stored or created by this flow. Stable/beta remain manual acceptance channels. No HTC-derived asset packs are distributed without permission.
+
+## 6. Dev signing
+
+See [local signing](LOCAL-SIGNING.md). Firmware build identities (`1.0.0-abcdef`) remain in the catalog; signed envelope versions use `1.0.0-rc.<CI run_number>`, candidate channel 2, model 6, key 2, and the full commit. Raw and signed asset paths are immutable. The same build can be promoted without replacing its raw asset. No automatic stable/beta promotion.

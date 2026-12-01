@@ -75,6 +75,12 @@ def validate_manifest(path: Path):
                 fail(f"{path}: signed package payload digest mismatch")
             if key_id < 1:
                 fail(f"{path}: invalid signing key id")
+            if channel == "dev":
+                from g3_signing import verify
+                commit=data.get("compatibility",{}).get("esp32_commit")
+                if not isinstance(commit,str) or not re.fullmatch("[a-f0-9]{40}",commit) or not version.endswith("-"+commit[:6]):
+                    fail(f"{path}: missing signed dev build identity")
+                verify(blob,commit=commit)
         elif kind == "mcu" and not url.endswith(".bin"):
             fail(f"{path}: MCU image must be a .bin file")
     return data

@@ -29,6 +29,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m pip install -r requirements-signing.txt
       - name: Collect newest compatible verified dev release
         run: python scripts/sync_dev.py site
       - name: Validate manifests and assets
