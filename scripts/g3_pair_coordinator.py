@@ -130,11 +130,9 @@ def main():
 
     mcu_commits = {item["commit"] for item in mcu_items}
     esp_locks = {item["screen_lock"]["commit"] for item in esp_items}
-    try:
-        esp_branch_lock = read_esp_lock(esp_branch)
-    except Exception as error:
-        print(f"Unable to read configured ESP32 branch lock ({esp_branch}): {error}")
-        esp_branch_lock = None
+    # A missing lock is not evidence that a cross-component change is independent.
+    # Fail closed so a repository/branch/API problem cannot silently suppress a peer build.
+    esp_branch_lock = read_esp_lock(esp_branch)
 
     actions = plan_actions(
         esp_latest, mcu_latest, mcu_commits, esp_locks, esp_branch_lock
@@ -150,15 +148,16 @@ def main():
             target = action["target_commit"]
             branch = mcu_branch
             if mcu_heads.get(branch) != target:
-                print(f"MCU peer build required for {target[:7]}, but configured export branch {branch} is not exactly at that commit; refusing to build a different revision.")
-                continue
+                raise RuntimeError(
+                    f"MCU peer build required for {target[:7]}, but configured export branch "
+                    f"{branch} is not exactly at that commit; refusing to build a different revision."
+                )
             dispatch(MCU, "test.yml", branch, target, {}, token, dry_run)
         else:
             target = action["target_commit"]
             actual = esp_heads.get(esp_branch)
             if actual is None:
-                print(f"Configured ESP32 branch does not exist: {esp_branch}")
-                continue
+                raise RuntimeError(f"Configured ESP32 branch does not exist: {esp_branch}")
             dispatch(ESP, "build.yml", esp_branch, actual, {"runner": "auto"}, token, dry_run)
 
 
