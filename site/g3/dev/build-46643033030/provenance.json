@@ -1,0 +1,59 @@
+{
+  "release_mode": "joint",
+  "esp32": {
+    "schema": 1,
+    "kind": "esp32",
+    "repository": "doa2011/iotcloud-community-firmware",
+    "commit": "482b471357380ea065c04a49c08fb8eefc8f5935",
+    "branch": "feature/g3-sense-hd-20261201",
+    "version": "1.0.0-482b47",
+    "run_id": 46643033030,
+    "created_at": "2026-12-01T12:07:28Z",
+    "artifact_id": 15485499955,
+    "artifact_digest": "sha256:88f912bbb6ce4a637cefc070f3c25a46aa4cf6a353f634b99f7bb4938f725c6e",
+    "file": "daikin_BRY88BBA15G.ota.bin.raw",
+    "size": 1344384,
+    "sha256": "e6c935cd9347bcac734e1a30638780a7b06f1398e0dc84826b3a25a64bb1903f",
+    "screen_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+      "commit": "70b4b1987757e3f0ed73b9dd45d5a6b1687c4d19"
+    },
+    "frontend_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-community-frontend",
+      "commit": "2d3b1259852206c9a2431f2dfeddf792d638bb8b",
+      "release": "frontend-2d3b1259852206c9a2431f2dfeddf792d638bb8b",
+      "asset": "frontend.tar.gz",
+      "sha256": "c3ab142dcaaec8ac17bcc21f71b30ea518e2b3f0669db672847b1d8e85cfe1d2"
+    },
+    "changed_paths": [
+      "BRY88BBA15G/CMakeLists.txt",
+      "BRY88BBA15G/backup_json.h",
+      "BRY88BBA15G/screen_guard.inc",
+      "BRY88BBA15G/tests/config_backup_scope.cpp",
+      "DAIKIN/src/http.inc",
+      "DAIKIN/src/main.cpp",
+      "frontend.lock.json",
+      "tests/test_backup.py"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "fc4c41707a414c5b5a88a3458f7d8ed2c80b03e5"
+  },
+  "mcu": {
+    "schema": 1,
+    "kind": "mcu",
+    "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+    "commit": "70b4b1987757e3f0ed73b9dd45d5a6b1687c4d19",
+    "version": "0.0.0-70b4b1",
+    "run_id": 46562445736,
+    "created_at": "2026-12-01T02:37:14Z",
+    "artifact_id": 15445584975,
+    "artifact_digest": "sha256:298e06df7ac70eb1826daf114e3d40e55477940cfec3f14e88bb17aa5d6a08d1",
+    "file": "screen_firmware.bin",
+    "size": 421888,
+    "sha256": "c5930ca84b30bbbaa05530427f6bc28e3f0633bae605bdaa05a27c7b586b624e",
+    "screen_lock": null,
+    "frontend_lock": null
+  }
+}
