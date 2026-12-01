@@ -2,30 +2,30 @@
   "schema": 1,
   "model": "BRY88BBA15G",
   "channel": "dev",
-  "build": 46549036740,
+  "build": 46558262919,
   "components": {
     "esp32": {
-      "version": "1.0.0-cc3c03",
-      "size": 1338896,
-      "sha256": "dae11ee68099c689c6cea57a1670f0feb6a55bf8575da41258fad0b10fd21c95",
-      "url": "build-46549036740/daikin_BRY88BBA15G.ota.bin.raw",
-      "format": "raw"
+      "version": "1.0.0-180964",
+      "size": 1339104,
+      "sha256": "8f07c79fd35059b991fdfaede1204ceb18cde4bb8510831be741b386e9e71279",
+      "url": "signed-46558262919/daikin_BRY88BBA15G.ota.bin.signed",
+      "format": "signed"
     },
     "mcu": {
       "version": "0.0.0-477f94",
       "size": 421888,
       "sha256": "75ace2d8230ecd231d382666cedf257003abb63dcccce37637c0dce6a075e477",
-      "url": "build-46549036740/screen_firmware.bin"
+      "url": "build-46558262919/screen_firmware.bin"
     }
   },
   "compatibility": {
-    "esp32_commit": "cc3c032ce45d3920bf674785e9a635e4e745b723",
+    "esp32_commit": "180964fa3c5418922828376a2e18b43c6d2dca70",
     "mcu_commit": "477f9428ebaad717e253f30b4c80148513300ebc",
     "frontend_commit": "d664928d2ef9d4967a2a284e3d1c0a33df933814"
   },
   "changelog": [
     "CI-verified paired dev candidate; hardware validation pending.",
-    "ESP32 raw is download-only. Online ESP32 installation requires trusted signature.",
+    "ESP32 online install: G3 key 2 signature verified.",
     "MCU resource update is separate from Sense pack; generate the pack locally."
   ]
 }
