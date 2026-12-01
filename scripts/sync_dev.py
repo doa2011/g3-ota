@@ -2,6 +2,7 @@
 """Collect immutable G3 dev exports and publish independent or exact joint pairs."""
 import hashlib
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -31,7 +32,7 @@ def get(url, limit=4 * 1024 * 1024):
         "Accept": "application/vnd.github+json" if "api.github.com" in url
         else "application/octet-stream",
     }
-    token = __import__("os").environ.get("G3_CI_DISPATCH_TOKEN", "")
+    token = os.environ.get("G3_CI_DISPATCH_TOKEN", "")
     if "api.github.com" in url and token:
         headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(url, headers=headers)
