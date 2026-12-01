@@ -148,9 +148,9 @@ def main():
     for action in actions:
         if action["component"] == "mcu":
             target = action["target_commit"]
-            branch = next((name for name, sha in mcu_heads.items() if sha == target), None)
-            if branch is None:
-                print(f"MCU peer build required for {target[:7]}, but no branch points exactly to that commit; refusing to build a different revision.")
+            branch = mcu_branch
+            if mcu_heads.get(branch) != target:
+                print(f"MCU peer build required for {target[:7]}, but configured export branch {branch} is not exactly at that commit; refusing to build a different revision.")
                 continue
             dispatch(MCU, "test.yml", branch, target, {}, token, dry_run)
         else:
