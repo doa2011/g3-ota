@@ -167,6 +167,8 @@ def should_build_mcu(target_commit, manifest_path=None):
 
 def execute(esp_ref, mcu_ref, preflight, output):
     e_ref,e_sha,m_ref,m_sha,frontend_lock = resolve(esp_ref,mcu_ref)
+    if os.environ.get("EXPECTED_FRONTEND_COMMIT"):
+        require(frontend_lock["commit"]==os.environ["EXPECTED_FRONTEND_COMMIT"] and frontend_lock["sha256"]==os.environ["EXPECTED_FRONTEND_SHA256"],"selected ESP32 lock differs from verified frontend; use current main")
     mcu_built = should_build_mcu(m_sha)
     print(f"ESP32 {e_ref} {e_sha}\nMCU {m_ref} {m_sha} ({'build' if mcu_built else 'reuse verified Dev binary'})\n"
           f"Frontend {frontend_lock['commit']} sha256={frontend_lock['sha256']}",flush=True)
@@ -192,11 +194,14 @@ def execute(esp_ref, mcu_ref, preflight, output):
         export(MCU,m_ref,m_sha,mr,m_sha,request)
     export(ESP,e_ref,e_sha,er,m_sha,request)
     e,el,m,ml=exact_pair(e_sha,m_sha)
+    require(e.get("frontend_lock")==frontend_lock,"export frontend lock differs from source")
     eb=verified_binary(ESP,el,e);mb=verified_binary(MCU,ml,m)
     compare_ci(ESP,er,e,eb,"daikin-g3-firmware")
     if mcu_built:
         compare_ci(MCU,mr,m,mb,"screen-mcu-firmware")
     else:
+        current=json.loads((Path(__file__).resolve().parents[1]/"site/g3/dev/manifest.json").read_text())
+        require(current["compatibility"]["mcu_commit"]==m_sha and current["components"]["mcu"]["sha256"]==m["sha256"],"reused MCU differs from published MCU")
         mr=m["run_id"]
     signed=public_api(ESP,"releases/tags/g3-dev-signed-"+e_sha)
     require(signed["prerelease"] and not signed["draft"],"signed release is incomplete")

@@ -25,9 +25,38 @@ concurrency:
   group: g3-ota-pages
   cancel-in-progress: false
 jobs:
-  build:
-    name: Compile ESP32 and locked MCU, export and sign
+  frontend_lock:
+    name: Verify frontend and prepare dependency lock
     if: github.ref == 'refs/heads/main' && github.repository == 'doa2011/g3-ota'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    outputs:
+      lock_changed: ${{ steps.pin.outputs.lock_changed }}
+      frontend_commit: ${{ steps.pin.outputs.frontend_commit }}
+      frontend_sha256: ${{ steps.pin.outputs.frontend_sha256 }}
+      lock_pr_url: ${{ steps.pin.outputs.lock_pr_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify frontend Release and propose lock PR
+        id: pin
+        env:
+          GH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN || github.token }}
+          G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$OPERATION" == preflight ]]; then args+=(--preflight); fi
+          python scripts/prepare_frontend_lock.py "${args[@]}"
+  build:
+    name: Build ESP32 and reuse unchanged verified MCU
+    needs: frontend_lock
+    if: github.ref == 'refs/heads/main' && github.repository == 'doa2011/g3-ota' && needs.frontend_lock.outputs.lock_changed == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     outputs:
@@ -35,6 +64,9 @@ jobs:
       mcu_commit: ${{ steps.publish.outputs.mcu_commit }}
       esp_run: ${{ steps.publish.outputs.esp_run }}
       mcu_run: ${{ steps.publish.outputs.mcu_run }}
+      frontend_commit: ${{ steps.publish.outputs.frontend_commit }}
+      frontend_sha256: ${{ steps.publish.outputs.frontend_sha256 }}
+      mcu_built: ${{ steps.publish.outputs.mcu_built }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +83,8 @@ jobs:
           G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
           ESP_REF: ${{ inputs.esp32_branch }}
           MCU_REF: ${{ inputs.mcu_branch }}
+          EXPECTED_FRONTEND_COMMIT: ${{ needs.frontend_lock.outputs.frontend_commit }}
+          EXPECTED_FRONTEND_SHA256: ${{ needs.frontend_lock.outputs.frontend_sha256 }}
           OPERATION: ${{ inputs.operation }}
         run: |
           set -euo pipefail
@@ -59,8 +93,8 @@ jobs:
           python scripts/manual_publish.py "${args[@]}"
   catalog:
     name: Persist exact signed Dev pair and prepare Pages
-    if: github.ref == 'refs/heads/main' && inputs.operation == 'publish'
-    needs: build
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'publish' && needs.frontend_lock.outputs.lock_changed == 'false'
+    needs: [frontend_lock, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -81,6 +115,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ESP_COMMIT: ${{ needs.build.outputs.esp_commit }}
           MCU_COMMIT: ${{ needs.build.outputs.mcu_commit }}
+          FRONTEND_COMMIT: ${{ needs.build.outputs.frontend_commit }}
+          FRONTEND_SHA256: ${{ needs.build.outputs.frontend_sha256 }}
         run: |
           set -euo pipefail
           test -n "$ESP_COMMIT" && test -n "$MCU_COMMIT"
@@ -94,6 +130,8 @@ jobs:
           assert m["compatibility"]["esp32_commit"]==os.environ["ESP_COMMIT"]
           assert m["compatibility"]["mcu_commit"]==os.environ["MCU_COMMIT"]
           assert m["compatibility"]["esp32_mcu_source_commit"]==os.environ["MCU_COMMIT"]
+          assert m["compatibility"]["frontend_commit"]==os.environ["FRONTEND_COMMIT"]
+          assert m["compatibility"]["frontend_sha256"]==os.environ["FRONTEND_SHA256"]
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               print("build="+str(m["build"]),file=f)
           PY
@@ -115,8 +153,8 @@ jobs:
           path: site
   deploy:
     name: Deploy GitHub Pages and verify live firmware
-    needs: [build, catalog]
-    if: github.ref == 'refs/heads/main' && inputs.operation == 'publish'
+    needs: [frontend_lock, build, catalog]
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'publish' && needs.frontend_lock.outputs.lock_changed == 'false'
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -137,7 +175,10 @@ jobs:
         env:
           ESP_COMMIT: ${{ needs.build.outputs.esp_commit }}
           MCU_COMMIT: ${{ needs.build.outputs.mcu_commit }}
+          FRONTEND_COMMIT: ${{ needs.build.outputs.frontend_commit }}
+          FRONTEND_SHA256: ${{ needs.build.outputs.frontend_sha256 }}
           BUILD: ${{ needs.catalog.outputs.build }}
           ESP_RUN: ${{ needs.build.outputs.esp_run }}
           MCU_RUN: ${{ needs.build.outputs.mcu_run }}
+          MCU_BUILT: ${{ needs.build.outputs.mcu_built }}
         run: python scripts/verify_live_publish.py

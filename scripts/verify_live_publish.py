@@ -30,6 +30,8 @@ def check():
     assert str(m["build"])==os.environ["BUILD"]
     assert c["esp32_commit"]==os.environ["ESP_COMMIT"]
     assert c["mcu_commit"]==c["esp32_mcu_source_commit"]==os.environ["MCU_COMMIT"]
+    assert c["frontend_commit"]==os.environ["FRONTEND_COMMIT"]
+    assert c["frontend_sha256"]==os.environ["FRONTEND_SHA256"]
     assert m["components"]["esp32"]["format"]=="signed"
     for kind,limit in (("esp32",0x1e0000+192),("mcu",421888)):
         item=m["components"][kind]
@@ -53,7 +55,10 @@ if __name__=="__main__":
             time.sleep(15)
     else:
         raise RuntimeError("Pages deployed but exact live verification failed") from last
+    c=m["compatibility"]
     text=(f"## Verified G3 Dev publication\n\n"
+          f"- Frontend: {c['frontend_commit']} / SHA-256 {c['frontend_sha256']}\n"
+          f"- MCU build: {'new CI' if os.environ.get('MCU_BUILT')=='true' else 'reused verified binary'}\n"
           f"- Build: {m['build']}\n"
           f"- ESP32: {m['components']['esp32']['version']} ([CI](https://github.com/doa2011/iotcloud-community-firmware/actions/runs/{os.environ['ESP_RUN']}))\n"
           f"- MCU: {m['components']['mcu']['version']} ([CI](https://github.com/doa2011/iotcloud-bry88bba15g-screenmcu/actions/runs/{os.environ['MCU_RUN']}))\n"

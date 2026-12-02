@@ -43,7 +43,7 @@ def branch_head(repo,branch):
 
 def build_relevant(path):
     p=PurePosixPath(path); name=p.name.lower()
-    if path.startswith(("docs/",".github/")): return False
+    if path.startswith("docs/"): return False
     if p.parent==PurePosixPath(".") and (name.startswith("readme") or name.startswith("license") or name.startswith("contributing") or name in ("code_of_conduct.md","security.md")): return False
     return True
 
@@ -55,7 +55,8 @@ def changed_frontend_paths(locked_commit,current_commit):
     if result.get("too_large"): return ["<comparison-too-large>"]
     files=result.get("files") or []
     require(result.get("ahead_by",0)==0 or bool(files),"frontend comparison returned no changed paths; refusing to assume no UI changes")
-    return [item["filename"] for item in files]
+    if len(files) >= 300: return ["<comparison-truncated>"]
+    return [path for item in files for path in (item["filename"],item.get("previous_filename")) if path]
 
 def workflow_runs(sha):
     data=request(f"/repos/{FRONTEND}/actions/runs?branch=main&per_page=100")
@@ -73,6 +74,7 @@ def wait_frontend_release(sha):
     runs=workflow_runs(sha)
     active=[r for r in runs if r.get("status") in ("queued","in_progress")]
     dispatched=False
+    previous_ids={r["id"] for r in runs}
     if not active:
         latest=max(runs,key=lambda x:x.get("run_number",0),default=None)
         if latest and latest.get("status")=="completed" and latest.get("conclusion")=="success":
@@ -89,6 +91,7 @@ def wait_frontend_release(sha):
         if release: return release
         require(branch_head(FRONTEND,"main")==sha,"frontend main moved during release; restart with its new exact commit")
         runs=workflow_runs(sha)
+        if dispatched: runs=[r for r in runs if r["id"] not in previous_ids]
         active=[r for r in runs if r.get("status") in ("queued","in_progress")]
         if active:
             current=max(active,key=lambda x:x.get("run_number",0))
@@ -127,11 +130,17 @@ def verify_archive(archive,lock):
             digest=hashlib.sha256(tar.extractfile(member).read()).hexdigest()
             require(digest==files.get(member.name),f"frontend file SHA256 mismatch: {member.name}")
 
-def release_lock(sha):
-    release=get_release(sha) or wait_frontend_release(sha)
+def release_lock(sha,allow_build=False):
+    release=get_release(sha)
+    if not release and allow_build:
+        require(branch_head(FRONTEND,"main")==sha,"frontend main changed before dispatch")
+        release=wait_frontend_release(sha)
+    require(release is not None,"exact frontend Release missing; run source CI first")
     assets={a["name"]:a for a in release.get("assets",[])}
     require("frontend.lock.json" in assets and "frontend.tar.gz" in assets,"frontend Release lacks lock/archive assets")
     lock_asset=assets["frontend.lock.json"]; archive_asset=assets["frontend.tar.gz"]
+    for item in (lock_asset,archive_asset):
+        require(item["browser_download_url"]==f"https://github.com/{FRONTEND}/releases/download/frontend-{sha}/{item['name']}","unexpected frontend asset URL")
     lock_bytes=request(lock_asset["browser_download_url"],binary=True)
     archive=request(archive_asset["browser_download_url"],binary=True)
     if lock_asset.get("digest"): require(lock_asset["digest"]=="sha256:"+hashlib.sha256(lock_bytes).hexdigest(),"frontend lock Release asset digest mismatch")
@@ -142,24 +151,26 @@ def release_lock(sha):
     verify_archive(archive,lock)
     return lock
 
-def read_firmware_lock():
-    data=request(f"/repos/{FIRMWARE}/contents/frontend.lock.json?ref=main")
+def read_firmware_lock(ref="main"):
+    data=request(f"/repos/{FIRMWARE}/contents/frontend.lock.json?ref={urllib.parse.quote(ref,safe='')}")
     current=json.loads(base64.b64decode(data["content"]))
     require(current.get("schema")==1 and current.get("repository")==FRONTEND and HEX.fullmatch(current.get("commit","")) and HASH.fullmatch(current.get("sha256","")),"firmware frontend.lock.json is invalid")
     return current
 
 def open_lock_pr(front_sha):
-    prefix="automation/frontend-lock-"+front_sha[:12]
+    prefix="hotfix/g3-frontend-lock-"+front_sha[:12]
     prs=request(f"/repos/{FIRMWARE}/pulls?state=open&per_page=100")
     for pr in prs:
-        if pr["head"]["ref"].startswith(prefix): return pr["html_url"]
+        if (pr["head"]["ref"].startswith(prefix) and pr["base"]["ref"]=="main"
+                and (pr["head"].get("repo") or {}).get("full_name")==FIRMWARE
+                and read_firmware_lock(pr["head"]["sha"])["commit"]==front_sha): return pr["html_url"]
     return None
 
 def create_lock_pr(lock):
     existing=open_lock_pr(lock["commit"])
     if existing: return existing
     main=request(f"/repos/{FIRMWARE}/git/ref/heads/main")["object"]["sha"]
-    branch=f"automation/frontend-lock-{lock['commit'][:12]}-{main[:7]}"
+    branch=f"hotfix/g3-frontend-lock-{lock['commit'][:12]}-{main[:7]}"
     parent=request(f"/repos/{FIRMWARE}/git/commits/{main}")
     lock_text=json.dumps(lock,indent=2)+"\n"
     blob=request(f"/repos/{FIRMWARE}/git/blobs","POST",{"content":lock_text,"encoding":"utf-8"})["sha"]
@@ -199,7 +210,13 @@ def main():
     frontend_sha=branch_head(FRONTEND,"main")
     paths=changed_frontend_paths(current["commit"],frontend_sha)
     source_changed=any(build_relevant(path) for path in paths)
-    target=release_lock(frontend_sha) if source_changed else release_lock(current["commit"])
+    if args.preflight and source_changed and get_release(frontend_sha) is None:
+        write_outputs({"frontend_commit":frontend_sha,"frontend_sha256":"","source_changed":True,"lock_changed":True,"lock_pr_url":""})
+        print("Frontend Release missing; publish mode must build it first.")
+        return 0
+    target=release_lock(frontend_sha,allow_build=not args.preflight) if source_changed else release_lock(current["commit"])
+    require(branch_head(FRONTEND,"main")==frontend_sha and read_firmware_lock()==current,"source moved; repeat lock check")
+    if target["commit"]==current["commit"]: require(target==current,"immutable frontend Release differs from current lock")
     if not source_changed: print("No build-relevant frontend changes; preserving the current lock.",flush=True)
     changed=target!=current
     pr_url=create_lock_pr(target) if changed and not args.preflight else ""

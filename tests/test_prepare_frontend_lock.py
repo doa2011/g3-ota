@@ -6,10 +6,10 @@ import prepare_frontend_lock as p
 
 class FrontendLockTests(TestCase):
     def test_docs_only_does_not_rebuild(self):
-        for path in ("README.md","docs/usage.md",".github/workflows/release.yml","LICENSE"):
+        for path in ("README.md","docs/usage.md","LICENSE"):
             self.assertFalse(p.build_relevant(path),path)
     def test_ui_and_build_inputs_rebuild(self):
-        for path in ("frontend/src/app.js","frontend/package-lock.json","tools/build_release.py","vite.config.js"):
+        for path in ("frontend/src/app.js","frontend/package-lock.json","tools/build_release.py","vite.config.js",".github/workflows/release.yml"):
             self.assertTrue(p.build_relevant(path),path)
     def test_safe_archive_and_embedded_hashes(self):
         files={"index.html":b"<html>ok</html>"}
