@@ -1,0 +1,143 @@
+name: Publish G3 firmware (one click)
+run-name: G3 Dev ${{ inputs.operation }} from ${{ inputs.esp32_branch }}
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Build both components, sign and deploy; or check refs only
+        type: choice
+        required: true
+        default: publish
+        options: [publish, preflight]
+      esp32_branch:
+        description: ESP32 source branch (must already be merged into main)
+        type: string
+        required: true
+        default: main
+      mcu_branch:
+        description: Optional MCU branch; blank resolves exact ESP32 lock automatically
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: g3-ota-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Compile ESP32 and locked MCU, export and sign
+    if: github.ref == 'refs/heads/main' && github.repository == 'doa2011/g3-ota'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    outputs:
+      esp_commit: ${{ steps.publish.outputs.esp_commit }}
+      mcu_commit: ${{ steps.publish.outputs.mcu_commit }}
+      esp_run: ${{ steps.publish.outputs.esp_run }}
+      mcu_run: ${{ steps.publish.outputs.mcu_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-signing.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Dispatch source CI and verify immutable signed pair
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN || github.token }}
+          G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
+          ESP_REF: ${{ inputs.esp32_branch }}
+          MCU_REF: ${{ inputs.mcu_branch }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          set -euo pipefail
+          args=(--esp-ref "$ESP_REF" --mcu-ref "$MCU_REF")
+          if [[ "$OPERATION" == preflight ]]; then args+=(--preflight); fi
+          python scripts/manual_publish.py "${args[@]}"
+  catalog:
+    name: Persist exact signed Dev pair and prepare Pages
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'publish'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    outputs:
+      build: ${{ steps.verify.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-signing.txt
+      - name: Collect exact pair and verify signed catalog
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ESP_COMMIT: ${{ needs.build.outputs.esp_commit }}
+          MCU_COMMIT: ${{ needs.build.outputs.mcu_commit }}
+        run: |
+          set -euo pipefail
+          test -n "$ESP_COMMIT" && test -n "$MCU_COMMIT"
+          python scripts/sync_dev.py site --esp-commit "$ESP_COMMIT" --mcu-commit "$MCU_COMMIT"
+          python scripts/validate_catalog.py site
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          m=json.loads(Path("site/g3/dev/manifest.json").read_text())
+          assert m["channel"]=="dev" and m["components"]["esp32"]["format"]=="signed"
+          assert m["compatibility"]["esp32_commit"]==os.environ["ESP_COMMIT"]
+          assert m["compatibility"]["mcu_commit"]==os.environ["MCU_COMMIT"]
+          assert m["compatibility"]["esp32_mcu_source_commit"]==os.environ["MCU_COMMIT"]
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              print("build="+str(m["build"]),file=f)
+          PY
+      - name: Persist immutable Dev assets
+        run: |
+          git add site/g3/dev
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'release(g3): publish explicitly requested signed pair'
+            git push origin HEAD:main
+          fi
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: g3-manual-pages-${{ github.run_attempt }}
+          path: site
+  deploy:
+    name: Deploy GitHub Pages and verify live firmware
+    needs: [build, catalog]
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'publish'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: g3-manual-pages-${{ github.run_attempt }}
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify live catalog and SHA256 of both online assets
+        env:
+          ESP_COMMIT: ${{ needs.build.outputs.esp_commit }}
+          MCU_COMMIT: ${{ needs.build.outputs.mcu_commit }}
+          BUILD: ${{ needs.catalog.outputs.build }}
+          ESP_RUN: ${{ needs.build.outputs.esp_run }}
+          MCU_RUN: ${{ needs.build.outputs.mcu_run }}
+        run: python scripts/verify_live_publish.py
