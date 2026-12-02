@@ -138,6 +138,18 @@ def choose(esp_releases, mcu_releases, load=metadata, trusted_pair=None):
     return esp, esp_release, mcu, mcu_release
 
 
+def exact_pair(esp_sha, mcu_sha):
+    """Select only the requested immutable pair, never the newest candidate."""
+    require(HEX.fullmatch(esp_sha) and HEX.fullmatch(mcu_sha), "full source commits required")
+    er = api(ESP, "releases/tags/g3-dev-esp32-" + esp_sha)
+    mr = api(MCU, "releases/tags/g3-dev-mcu-" + mcu_sha)
+    e, m = metadata(ESP, "esp32", er), metadata(MCU, "mcu", mr)
+    lock = e.get("screen_lock") or {}
+    require(lock.get("repository") == MCU and lock.get("commit") == mcu_sha,
+            "requested MCU does not match exact ESP32 source lock")
+    return e, er, m, mr
+
+
 def verified_binary(repo, release, meta):
     data = asset(repo, release, meta["file"], meta["size"])
     require(len(data) == meta["size"]
@@ -162,18 +174,21 @@ def verified_binary(repo, release, meta):
     return data
 
 
-def main(root):
+def main(root, expected_esp=None, expected_mcu=None):
     channel = root / "g3" / "dev"
     manifest = channel / "manifest.json"
     old = json.loads(manifest.read_text()) if manifest.exists() else None
     old_compat = old.get("compatibility", {}) if old else {}
-    pair = choose(api(ESP, "releases?per_page=50"), api(MCU, "releases?per_page=50"), trusted_pair=old_compat)
+    exact = bool(expected_esp or expected_mcu)
+    require(not exact or bool(expected_esp and expected_mcu), "both exact commits required")
+    pair = exact_pair(expected_esp, expected_mcu) if exact else choose(
+        api(ESP, "releases?per_page=50"), api(MCU, "releases?per_page=50"), trusted_pair=old_compat)
     if not pair:
         print("No compatible candidate pair; retaining the current catalog")
         return
 
     esp, esp_release, mcu, mcu_release = pair
-    joint = pair_is_joint(esp, mcu, old_compat)
+    joint = exact or pair_is_joint(esp, mcu, old_compat)
     same_pair = bool(
         old
         and old_compat.get("esp32_commit") == esp["commit"]
@@ -195,6 +210,8 @@ def main(root):
     old_signed = old_esp_component.get("format") == "signed"
     old_esp_commit = old_compat.get("esp32_commit")
 
+    if exact:
+        require(signed_release is not None, "exact manual release requires a signed ESP32 release")
     if same_pair and (old_signed or signed_release is None):
         validate_manifest(manifest)
         print("Already published", build)
@@ -297,4 +314,10 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1] if len(sys.argv) > 1 else "site"))
+    import argparse
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("root", nargs="?", default="site", type=Path)
+    p.add_argument("--esp-commit")
+    p.add_argument("--mcu-commit")
+    args = p.parse_args()
+    main(args.root, args.esp_commit, args.mcu_commit)
