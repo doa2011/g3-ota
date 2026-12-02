@@ -1,4 +1,6 @@
+import json
 import sys
+import tempfile
 from pathlib import Path
 from unittest import TestCase, mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
@@ -33,3 +35,12 @@ class ManualPublishTests(TestCase):
         self.assertFalse(s.eligible_automatic(meta,"esp32",{"esp32_commit":"b"*40}))
         self.assertTrue(s.eligible_automatic(meta,"esp32",{"esp32_commit":"a"*40}))
         self.assertTrue(s.eligible_automatic({"commit":"a"*40},"esp32"))
+    def test_mcu_reused_when_current_manifest_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"manifest.json"
+            p.write_text(json.dumps({"compatibility":{"mcu_commit":"a"*40}}))
+            self.assertFalse(m.should_build_mcu("a"*40,p))
+            self.assertTrue(m.should_build_mcu("b"*40,p))
+    def test_mcu_build_required_without_current_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(m.should_build_mcu("a"*40,Path(tmp)/"missing.json"))

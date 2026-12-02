@@ -227,6 +227,16 @@ def main(root, expected_esp=None, expected_mcu=None):
         require(signed_release is not None, "exact manual release requires a signed ESP32 release")
     if same_pair and (old_signed or signed_release is None):
         validate_manifest(manifest)
+        if exact:
+            require(old_compat.get("frontend_commit")==esp["frontend_lock"]["commit"],"existing frontend commit mismatch")
+            digest=esp["frontend_lock"]["sha256"]
+            require(old_compat.get("frontend_sha256",digest)==digest,"existing frontend SHA256 mismatch")
+            if "frontend_sha256" not in old_compat:
+                old_compat["frontend_sha256"]=digest
+                temp=channel/".manifest.new"
+                temp.write_text(json.dumps(old,indent=2)+"\n")
+                validate_manifest(temp)
+                temp.replace(manifest)
         print("Already published", build)
         return
     if old_signed and signed_release is None and old_esp_commit != esp["commit"]:
@@ -303,6 +313,7 @@ def main(root, expected_esp=None, expected_mcu=None):
             "mcu_commit": mcu["commit"],
             "esp32_mcu_source_commit": esp["screen_lock"]["commit"],
             "frontend_commit": esp["frontend_lock"]["commit"],
+            "frontend_sha256": esp["frontend_lock"]["sha256"],
             "joint_required": joint,
         },
         "changelog": [
