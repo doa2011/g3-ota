@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Manually build and publish an exact G3 pair already merged into main.
-
-No private signing key leaves the source repository. Only Dev is supported.
-Cross-repo token needs Actions write and Contents read on the two source repos.
-"""
+"""Manually build and publish an exact G3 pair already merged into main."""
 import argparse
 import base64
 import concurrent.futures
@@ -17,19 +13,23 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from sync_dev import ESP, MCU, HEX, exact_pair, verified_binary, require, api as public_api, asset
+from sync_dev import ESP, MCU, HEX, HASH, exact_pair, verified_binary, require, api as public_api, asset
 from g3_signing import verify
 
+FRONTEND = "doa2011/iotcloud-community-frontend"
 BRANCH = re.compile(r"^(?:main|dev|(?:feature|hotfix|fix|release)/[A-Za-z0-9._/-]+)$")
 BUILD_ESP = "build.yml"
 BUILD_MCU = "test.yml"
 EXPORT = "g3-manual-export.yml"
 
+
 def gh(*args):
     return subprocess.check_output(["gh", *args], text=True)
 
+
 def api(repo, path):
     return json.loads(gh("api", f"repos/{repo}/{path}"))
+
 
 def branch_sha(repo, ref):
     require(BRANCH.fullmatch(ref) and ".." not in ref and "//" not in ref, "unsupported source branch")
@@ -38,16 +38,30 @@ def branch_sha(repo, ref):
     require(HEX.fullmatch(sha), "invalid source commit")
     return sha
 
+
 def merged(repo, sha):
     data = api(repo, f"compare/{sha}...main")
     require(data["status"] in ("ahead", "identical") and data["behind_by"] == 0,
             f"{repo}: {sha} is not in main; merge/accept it first")
+
+
+def locked_frontend(sha):
+    data = api(ESP, "contents/frontend.lock.json?ref=" + sha)
+    lock = json.loads(base64.b64decode(data["content"]))
+    require(lock.get("repository") == FRONTEND
+            and HEX.fullmatch(lock.get("commit", ""))
+            and lock.get("release") == "frontend-" + lock["commit"]
+            and lock.get("asset") == "frontend.tar.gz"
+            and HASH.fullmatch(lock.get("sha256", "")), "invalid frontend lock in selected ESP32 source")
+    return lock
+
 
 def lock(sha):
     data = api(ESP, "contents/screen-source.lock.json?ref=" + sha)
     value = json.loads(base64.b64decode(data["content"]))
     require(value["repository"] == MCU and HEX.fullmatch(value["commit"]), "invalid MCU source lock")
     return value["commit"]
+
 
 def choose_mcu_branch(expected, requested, branches):
     if requested:
@@ -60,9 +74,11 @@ def choose_mcu_branch(expected, requested, branches):
     require(bool(matches), "no branch points to the exact locked MCU commit; create an approved build branch at that commit")
     return matches[0]
 
+
 def resolve(esp_ref, mcu_ref):
     esp_sha = branch_sha(ESP, esp_ref)
     mcu_sha = lock(esp_sha)
+    frontend_lock = locked_frontend(esp_sha)
     merged(ESP, esp_sha)
     merged(MCU, mcu_sha)
     branches = {}
@@ -73,11 +89,13 @@ def resolve(esp_ref, mcu_ref):
             break
     mcu_ref = choose_mcu_branch(mcu_sha, mcu_ref, branches)
     require(branch_sha(MCU, mcu_ref) == mcu_sha, "MCU branch moved")
-    return esp_ref, esp_sha, mcu_ref, mcu_sha
+    return esp_ref, esp_sha, mcu_ref, mcu_sha, frontend_lock
+
 
 def runs(repo, workflow, ref):
     q = urllib.parse.urlencode({"branch": ref, "event": "workflow_dispatch", "per_page": 50})
     return api(repo, f"actions/workflows/{workflow}/runs?{q}")["workflow_runs"]
+
 
 def dispatch(repo, workflow, ref, expected, inputs):
     require(branch_sha(repo, ref) == expected, f"{repo}: branch moved before dispatch")
@@ -101,6 +119,7 @@ def dispatch(repo, workflow, ref, expected, inputs):
         time.sleep(5)
     raise TimeoutError(f"no exact new workflow run found: {repo}/{workflow}")
 
+
 def wait(repo, run_id, expected, timeout=7200):
     end = time.monotonic()+timeout
     last = None
@@ -117,6 +136,7 @@ def wait(repo, run_id, expected, timeout=7200):
         time.sleep(20)
     raise TimeoutError(f"workflow timed out: {repo} #{run_id}; no catalog change")
 
+
 def export(repo, source_ref, sha, run_id, mcu_sha, request):
     main = branch_sha(repo, "main")
     inputs = {"source_branch":source_ref, "source_commit":sha,"source_run_id":str(run_id),
@@ -125,6 +145,7 @@ def export(repo, source_ref, sha, run_id, mcu_sha, request):
         inputs["mcu_commit"] = mcu_sha
     export_run = dispatch(repo, EXPORT, "main", main, inputs)
     wait(repo, export_run, main, 1800)
+
 
 def compare_ci(repo, run_id, meta, binary, name):
     """Existing immutable exports may be reused only if fresh CI bytes agree."""
@@ -135,35 +156,57 @@ def compare_ci(repo, run_id, meta, binary, name):
         require(fresh == binary, "fresh CI differs from immutable export; use a new source commit")
         require(hashlib.sha256(fresh).hexdigest() == meta["sha256"], "fresh artifact digest mismatch")
 
+
+def should_build_mcu(target_commit, manifest_path=None):
+    path = Path(manifest_path) if manifest_path else Path(__file__).resolve().parents[1] / "site/g3/dev/manifest.json"
+    if not path.is_file():
+        return True
+    current = json.loads(path.read_text()).get("compatibility", {}).get("mcu_commit")
+    return current != target_commit
+
+
 def execute(esp_ref, mcu_ref, preflight, output):
-    e_ref,e_sha,m_ref,m_sha = resolve(esp_ref,mcu_ref)
-    print(f"ESP32 {e_ref} {e_sha}\nMCU {m_ref} {m_sha}",flush=True)
+    e_ref,e_sha,m_ref,m_sha,frontend_lock = resolve(esp_ref,mcu_ref)
+    mcu_built = should_build_mcu(m_sha)
+    print(f"ESP32 {e_ref} {e_sha}\nMCU {m_ref} {m_sha} ({'build' if mcu_built else 'reuse verified Dev binary'})\n"
+          f"Frontend {frontend_lock['commit']} sha256={frontend_lock['sha256']}",flush=True)
     if preflight:
         return
     require(os.environ.get("G3_CI_DISPATCH_TOKEN"), "configure G3_CI_DISPATCH_TOKEN first")
     require(os.environ.get("GH_TOKEN") == os.environ.get("G3_CI_DISPATCH_TOKEN"), "use cross-repo token for orchestration")
-    # Dispatch both, then wait for both. Do not export either if a build fails.
+    # Always rebuild ESP32. Build MCU only when its exact source lock differs
+    # from the currently published Dev manifest. Never silently select another MCU.
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         ef=pool.submit(dispatch,ESP,BUILD_ESP,e_ref,e_sha,{"runner":"github-hosted"})
-        mf=pool.submit(dispatch,MCU,BUILD_MCU,m_ref,m_sha,{})
-        er,mr=ef.result(),mf.result()
+        mf=pool.submit(dispatch,MCU,BUILD_MCU,m_ref,m_sha,{}) if mcu_built else None
+        er=ef.result()
+        mr=mf.result() if mf else None
         ef=pool.submit(wait,ESP,er,e_sha)
-        mf=pool.submit(wait,MCU,mr,m_sha)
-        ef.result();mf.result()
+        mf=pool.submit(wait,MCU,mr,m_sha) if mr else None
+        ef.result()
+        if mf:
+            mf.result()
     merged(ESP,e_sha);merged(MCU,m_sha)
     request=os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"]
-    export(MCU,m_ref,m_sha,mr,m_sha,request)
+    if mcu_built:
+        export(MCU,m_ref,m_sha,mr,m_sha,request)
     export(ESP,e_ref,e_sha,er,m_sha,request)
     e,el,m,ml=exact_pair(e_sha,m_sha)
     eb=verified_binary(ESP,el,e);mb=verified_binary(MCU,ml,m)
     compare_ci(ESP,er,e,eb,"daikin-g3-firmware")
-    compare_ci(MCU,mr,m,mb,"screen-mcu-firmware")
+    if mcu_built:
+        compare_ci(MCU,mr,m,mb,"screen-mcu-firmware")
+    else:
+        mr=m["run_id"]
     signed=public_api(ESP,"releases/tags/g3-dev-signed-"+e_sha)
     require(signed["prerelease"] and not signed["draft"],"signed release is incomplete")
     verify(asset(ESP,signed,"daikin_BRY88BBA15G.ota.bin.signed",0x1e0000+192),commit=e_sha,image=eb)
     with open(output,"a") as f:
-        f.write(f"esp_commit={e_sha}\nmcu_commit={m_sha}\nesp_run={er}\nmcu_run={mr}\n")
-    print("Verified both fresh CI binaries and exact signature. Ready for Pages.",flush=True)
+        f.write(f"esp_commit={e_sha}\nmcu_commit={m_sha}\nesp_run={er}\nmcu_run={mr}\n"
+                f"frontend_commit={frontend_lock['commit']}\nfrontend_sha256={frontend_lock['sha256']}\n"
+                f"mcu_built={str(mcu_built).lower()}\n")
+    print("Verified exact frontend, fresh ESP32 CI, compatible MCU binary and ESP32 signature. Ready for Pages.",flush=True)
+
 
 if __name__ == "__main__":
     p=argparse.ArgumentParser(description=__doc__)
