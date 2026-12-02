@@ -1,0 +1,56 @@
+{
+  "release_mode": "joint",
+  "esp32": {
+    "schema": 1,
+    "kind": "esp32",
+    "repository": "doa2011/iotcloud-community-firmware",
+    "commit": "03df0805faf5a544b31d9338fabb9caaf8d232f2",
+    "branch": "main",
+    "version": "1.0.0-03df08",
+    "run_id": 46836795720,
+    "created_at": "2026-12-02T07:56:13Z",
+    "artifact_id": 15583072142,
+    "artifact_digest": "sha256:3b65ba943cac29dfa8a291c45c481e47ff127bce30c705e97cf8e637dbd23a30",
+    "file": "daikin_BRY88BBA15G.ota.bin.raw",
+    "size": 1346512,
+    "sha256": "15356294d5cdea56fa59b380d9010ae0480c2061dfe139bd1f97fceab409b16d",
+    "screen_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+      "commit": "fe513a5c765b515e05b8dfb576c9b4651281f22e"
+    },
+    "frontend_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-community-frontend",
+      "commit": "f6a1762058d17730d9f4023b1e33d8223f9616f5",
+      "release": "frontend-f6a1762058d17730d9f4023b1e33d8223f9616f5",
+      "asset": "frontend.tar.gz",
+      "sha256": "56fa7ce03278c688e7d4e08db608055876a45dcd5c318821dd9a88781c0d3c90"
+    },
+    "changed_paths": [],
+    "impact_unknown": false,
+    "impact_compare_base": "main",
+    "manual_only": true
+  },
+  "mcu": {
+    "schema": 1,
+    "kind": "mcu",
+    "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+    "commit": "fe513a5c765b515e05b8dfb576c9b4651281f22e",
+    "branch": "feature/g3-sense-home-bindings-20261201",
+    "version": "0.0.0-fe513a",
+    "run_id": 46836795494,
+    "created_at": "2026-12-02T07:56:13Z",
+    "artifact_id": 15583001112,
+    "artifact_digest": "sha256:f720f731398437e5440a27df5d32cb9dffc3f315411b911b92722623ce18cf01",
+    "file": "screen_firmware.bin",
+    "size": 421888,
+    "sha256": "d4f2da01fcedf8cc567b05af1da7764b6b8bbbca2a21995ff23e516bbc1036ed",
+    "screen_lock": null,
+    "frontend_lock": null,
+    "changed_paths": [],
+    "impact_unknown": false,
+    "impact_compare_base": "main",
+    "manual_only": true
+  }
+}
