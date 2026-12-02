@@ -27,3 +27,9 @@ class ManualPublishTests(TestCase):
         with mock.patch.object(m,"api",return_value={"head_sha":"a"*40,"event":"workflow_dispatch","head_repository":{"full_name":m.ESP},"status":"completed","conclusion":"failure"}):
             with self.assertRaises(ValueError):
                 m.wait(m.ESP,1,"a"*40)
+    def test_manual_export_not_automatic_until_published(self):
+        meta={"commit":"a"*40,"manual_only":True}
+        self.assertFalse(s.eligible_automatic(meta,"esp32"))
+        self.assertFalse(s.eligible_automatic(meta,"esp32",{"esp32_commit":"b"*40}))
+        self.assertTrue(s.eligible_automatic(meta,"esp32",{"esp32_commit":"a"*40}))
+        self.assertTrue(s.eligible_automatic({"commit":"a"*40},"esp32"))

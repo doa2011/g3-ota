@@ -91,7 +91,16 @@ def metadata(repo, kind, release):
                 "invalid changed_paths impact metadata")
     if "impact_unknown" in meta:
         require(type(meta["impact_unknown"]) is bool, "invalid impact_unknown metadata")
+    if "manual_only" in meta:
+        require(type(meta["manual_only"]) is bool, "invalid manual-only metadata")
     return meta
+
+
+def eligible_automatic(meta, kind, trusted_pair=None):
+    """Unpublished manual exports cannot be collected by scheduled Pages."""
+    return not meta.get("manual_only", False) or (
+        (trusted_pair or {}).get(kind + "_commit") == meta.get("commit")
+    )
 
 
 def choose(esp_releases, mcu_releases, load=metadata, trusted_pair=None):
@@ -107,6 +116,8 @@ def choose(esp_releases, mcu_releases, load=metadata, trusted_pair=None):
                 or release.get("draft") or not release.get("prerelease")):
             continue
         esp = load(ESP, "esp32", release)
+        if not eligible_automatic(esp, "esp32", trusted_pair):
+            continue
         lock = esp.get("screen_lock")
         require(isinstance(lock, dict) and lock.get("repository") == MCU
                 and isinstance(lock.get("commit"), str)
@@ -119,6 +130,8 @@ def choose(esp_releases, mcu_releases, load=metadata, trusted_pair=None):
                 or release.get("draft") or not release.get("prerelease")):
             continue
         mcu = load(MCU, "mcu", release)
+        if not eligible_automatic(mcu, "mcu", trusted_pair):
+            continue
         mcu_candidates.append((mcu, release))
 
     pairs = []
