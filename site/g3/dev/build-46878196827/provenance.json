@@ -1,0 +1,58 @@
+{
+  "release_mode": "joint",
+  "esp32": {
+    "schema": 1,
+    "kind": "esp32",
+    "repository": "doa2011/iotcloud-community-firmware",
+    "commit": "1ee637d792372f124eac9f8716df26d9f3f3d907",
+    "branch": "main",
+    "version": "1.0.0-1ee637",
+    "run_id": 46878196827,
+    "created_at": "2026-12-02T12:08:58Z",
+    "artifact_id": 15601728098,
+    "artifact_digest": "sha256:aa456d632c0c75c65748adcab28a4b9eb0601b7026b0e247fb5f43563fabcdd1",
+    "file": "daikin_BRY88BBA15G.ota.bin.raw",
+    "size": 1347168,
+    "sha256": "6711166a6f3eb4089be953e026150fae53c5bc47bb3b0d777fb9147f323b1a7b",
+    "screen_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+      "commit": "fe513a5c765b515e05b8dfb576c9b4651281f22e"
+    },
+    "frontend_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-community-frontend",
+      "commit": "a6d4dcdaa1151de5cd6cafcb040b8ad592cce439",
+      "release": "frontend-a6d4dcdaa1151de5cd6cafcb040b8ad592cce439",
+      "asset": "frontend.tar.gz",
+      "sha256": "81770079ffe1a63d112beedffb366feac08a62e2cb79d51ac0ac46b991b8d824"
+    },
+    "changed_paths": [
+      "frontend.lock.json"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "03df0805faf5a544b31d9338fabb9caaf8d232f2",
+    "manual_only": true
+  },
+  "mcu": {
+    "schema": 1,
+    "kind": "mcu",
+    "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+    "commit": "fe513a5c765b515e05b8dfb576c9b4651281f22e",
+    "branch": "feature/g3-sense-home-bindings-20261201",
+    "version": "0.0.0-fe513a",
+    "run_id": 46836795494,
+    "created_at": "2026-12-02T07:56:13Z",
+    "artifact_id": 15583001112,
+    "artifact_digest": "sha256:f720f731398437e5440a27df5d32cb9dffc3f315411b911b92722623ce18cf01",
+    "file": "screen_firmware.bin",
+    "size": 421888,
+    "sha256": "d4f2da01fcedf8cc567b05af1da7764b6b8bbbca2a21995ff23e516bbc1036ed",
+    "screen_lock": null,
+    "frontend_lock": null,
+    "changed_paths": [],
+    "impact_unknown": false,
+    "impact_compare_base": "main",
+    "manual_only": true
+  }
+}

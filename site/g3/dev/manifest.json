@@ -2,27 +2,28 @@
   "schema": 1,
   "model": "BRY88BBA15G",
   "channel": "dev",
-  "build": 46836795720,
+  "build": 46878196827,
   "components": {
     "esp32": {
-      "version": "1.0.0-03df08",
-      "size": 1346704,
-      "sha256": "218b39ee864a4f40f42e66ec932393cfbd03a5bd917d115e8b7083fe12daa15d",
-      "url": "signed-46836795720/daikin_BRY88BBA15G.ota.bin.signed",
+      "version": "1.0.0-1ee637",
+      "size": 1347360,
+      "sha256": "6765f228b9f1259e87240017c538befe199c34d65aae52004de0da8c70040225",
+      "url": "signed-46878196827/daikin_BRY88BBA15G.ota.bin.signed",
       "format": "signed"
     },
     "mcu": {
       "version": "0.0.0-fe513a",
       "size": 421888,
       "sha256": "d4f2da01fcedf8cc567b05af1da7764b6b8bbbca2a21995ff23e516bbc1036ed",
-      "url": "build-46836795720/screen_firmware.bin"
+      "url": "build-46878196827/screen_firmware.bin"
     }
   },
   "compatibility": {
-    "esp32_commit": "03df0805faf5a544b31d9338fabb9caaf8d232f2",
+    "esp32_commit": "1ee637d792372f124eac9f8716df26d9f3f3d907",
     "mcu_commit": "fe513a5c765b515e05b8dfb576c9b4651281f22e",
     "esp32_mcu_source_commit": "fe513a5c765b515e05b8dfb576c9b4651281f22e",
-    "frontend_commit": "f6a1762058d17730d9f4023b1e33d8223f9616f5",
+    "frontend_commit": "a6d4dcdaa1151de5cd6cafcb040b8ad592cce439",
+    "frontend_sha256": "81770079ffe1a63d112beedffb366feac08a62e2cb79d51ac0ac46b991b8d824",
     "joint_required": true
   },
   "changelog": [
