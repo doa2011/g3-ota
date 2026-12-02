@@ -11,9 +11,10 @@ import subprocess
 import tempfile
 import time
 import urllib.parse
+import urllib.error
 from pathlib import Path
 
-from sync_dev import ESP, MCU, HEX, HASH, exact_pair, verified_binary, require, api as public_api, asset
+from sync_dev import ESP, MCU, HEX, HASH, exact_pair, verified_binary, require, api as public_api, asset, metadata
 from g3_signing import verify
 
 FRONTEND = "doa2011/iotcloud-community-frontend"
@@ -165,8 +166,63 @@ def should_build_mcu(target_commit, manifest_path=None):
     return current != target_commit
 
 
+
+def exact_existing_export(repo,kind,sha):
+    try:
+        release=public_api(repo,f"releases/tags/g3-dev-{kind}-{sha}")
+    except urllib.error.HTTPError as e:
+        if e.code==404:
+            return None
+        raise
+    meta=metadata(repo,kind,release)
+    run=api(repo,f"actions/runs/{meta['run_id']}")
+    expected=BUILD_ESP if kind=="esp32" else BUILD_MCU
+    require(run["head_sha"]==sha and run["head_repository"]["full_name"]==repo
+            and run["head_branch"]==meta["branch"] and run["path"].split("@")[0]==".github/workflows/"+expected
+            and run["event"] in ("push","workflow_dispatch") and run["status"]=="completed"
+            and run["conclusion"]=="success","existing immutable release CI evidence mismatch")
+    verified_binary(repo,release,meta)
+    return meta
+
+def use_main_push_ci(ref,sha):
+    if ref!="main":
+        return None
+    # Merging the lock PR triggers main CI. Reuse that exact build rather
+    # than dispatching another potentially non-reproducible build.
+    deadline=time.monotonic()+120
+    run=None
+    while time.monotonic()<deadline:
+        response=api(ESP,"actions/workflows/build.yml/runs?branch=main&event=push&per_page=50")
+        candidates=[r for r in response["workflow_runs"] if r["head_sha"]==sha
+                    and r["head_repository"]["full_name"]==ESP and r["event"]=="push"
+                    and r["path"].split("@")[0]==".github/workflows/build.yml"]
+        if candidates:
+            run=max(candidates,key=lambda r:(r["run_number"],r.get("run_attempt",1)))
+            break
+        time.sleep(5)
+    if run is None:
+        return None
+    rid=run["id"]
+    deadline=time.monotonic()+7200
+    while time.monotonic()<deadline:
+        run=api(ESP,f"actions/runs/{rid}")
+        require(run["head_sha"]==sha and run["head_repository"]["full_name"]==ESP
+                and run["head_branch"]=="main" and run["event"]=="push"
+                and run["path"].split("@")[0]==".github/workflows/build.yml","main CI identity mismatch")
+        if run["status"]=="completed":
+            require(run["conclusion"]=="success",f"main CI failed: {run['html_url']}")
+            arts=api(ESP,f"actions/runs/{rid}/artifacts")["artifacts"]
+            if not any(a["name"]=="daikin-g3-firmware" and not a["expired"] for a in arts):
+                return None
+            print(f"Reuse exact main CI: {run['html_url']}",flush=True)
+            return rid
+        time.sleep(20)
+    raise TimeoutError("exact main CI timed out")
+
 def execute(esp_ref, mcu_ref, preflight, output):
     e_ref,e_sha,m_ref,m_sha,frontend_lock = resolve(esp_ref,mcu_ref)
+    if os.environ.get("EXPECTED_ESP_MAIN"):
+        require(branch_sha(ESP,"main")==os.environ["EXPECTED_ESP_MAIN"],"ESP32 main moved after frontend lock verification")
     if os.environ.get("EXPECTED_FRONTEND_COMMIT"):
         require(frontend_lock["commit"]==os.environ["EXPECTED_FRONTEND_COMMIT"] and frontend_lock["sha256"]==os.environ["EXPECTED_FRONTEND_SHA256"],"selected ESP32 lock differs from verified frontend; use current main")
     mcu_built = should_build_mcu(m_sha)
@@ -176,27 +232,33 @@ def execute(esp_ref, mcu_ref, preflight, output):
         return
     require(os.environ.get("G3_CI_DISPATCH_TOKEN"), "configure G3_CI_DISPATCH_TOKEN first")
     require(os.environ.get("GH_TOKEN") == os.environ.get("G3_CI_DISPATCH_TOKEN"), "use cross-repo token for orchestration")
-    # Always rebuild ESP32. Build MCU only when its exact source lock differs
-    # from the currently published Dev manifest. Never silently select another MCU.
+    existing=exact_existing_export(ESP,"esp32",e_sha)
+    if existing:
+        require(existing["frontend_lock"]==frontend_lock and existing["screen_lock"]["commit"]==m_sha,"immutable ESP32 export lock mismatch")
+    # Prefer the exact already-exported build, or main push CI after a lock merge.
+    # Dispatch fresh CI only if neither is available.
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        ef=pool.submit(dispatch,ESP,BUILD_ESP,e_ref,e_sha,{"runner":"github-hosted"})
+        ef=pool.submit(use_main_push_ci,e_ref,e_sha) if not existing else None
         mf=pool.submit(dispatch,MCU,BUILD_MCU,m_ref,m_sha,{}) if mcu_built else None
-        er=ef.result()
+        er=existing["run_id"] if existing else ef.result()
+        dispatched=not er
+        if dispatched: er=dispatch(ESP,BUILD_ESP,e_ref,e_sha,{"runner":"github-hosted"})
         mr=mf.result() if mf else None
-        ef=pool.submit(wait,ESP,er,e_sha)
+        ef=pool.submit(wait,ESP,er,e_sha) if dispatched else None
         mf=pool.submit(wait,MCU,mr,m_sha) if mr else None
-        ef.result()
+        if ef: ef.result()
         if mf:
             mf.result()
     merged(ESP,e_sha);merged(MCU,m_sha)
     request=os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"]
     if mcu_built:
         export(MCU,m_ref,m_sha,mr,m_sha,request)
-    export(ESP,e_ref,e_sha,er,m_sha,request)
+    export(ESP,existing['branch'] if existing else e_ref,e_sha,er,m_sha,request)
     e,el,m,ml=exact_pair(e_sha,m_sha)
     require(e.get("frontend_lock")==frontend_lock,"export frontend lock differs from source")
     eb=verified_binary(ESP,el,e);mb=verified_binary(MCU,ml,m)
-    compare_ci(ESP,er,e,eb,"daikin-g3-firmware")
+    require(e["run_id"]==er,"immutable export belongs to a different CI run")
+    if not existing: compare_ci(ESP,er,e,eb,"daikin-g3-firmware")
     if mcu_built:
         compare_ci(MCU,mr,m,mb,"screen-mcu-firmware")
     else:
@@ -210,7 +272,7 @@ def execute(esp_ref, mcu_ref, preflight, output):
         f.write(f"esp_commit={e_sha}\nmcu_commit={m_sha}\nesp_run={er}\nmcu_run={mr}\n"
                 f"frontend_commit={frontend_lock['commit']}\nfrontend_sha256={frontend_lock['sha256']}\n"
                 f"mcu_built={str(mcu_built).lower()}\n")
-    print("Verified exact frontend, fresh ESP32 CI, compatible MCU binary and ESP32 signature. Ready for Pages.",flush=True)
+    print("Verified exact frontend, exact ESP32 CI, compatible MCU binary and ESP32 signature. Ready for Pages.",flush=True)
 
 
 if __name__ == "__main__":

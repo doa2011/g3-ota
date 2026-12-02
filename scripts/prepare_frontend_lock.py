@@ -182,10 +182,89 @@ def create_lock_pr(lock):
         "body":("Automated dependency update prepared by the G3 one-click publisher.\n\n"
                 f"- Frontend commit: {lock['commit']}\n- Frontend archive SHA-256: {lock['sha256']}\n"
                 f"- Immutable Release: https://github.com/{FRONTEND}/releases/tag/{lock['release']}\n\n"
-                "ESP32 compilation waits until this lock PR is merged. Rerun the one-click publisher afterwards. "
+                "The one-click publisher validates this lock-only PR, merges it after successful checks, and continues in the same run. "
                 "MCU is not rebuilt for a frontend-only change.")
     })
     return pr["html_url"]
+
+
+LOCK_WORKFLOWS=("build.yml","protocols.yml","release-notes.yml")
+
+def checked_pr(url, lock, base):
+    prefix=f"https://github.com/{FIRMWARE}/pull/"
+    require(url.startswith(prefix) and url[len(prefix):].isdecimal(),"invalid lock PR URL")
+    number=int(url[len(prefix):])
+    pr=request(f"/repos/{FIRMWARE}/pulls/{number}")
+    head=pr["head"]["sha"]
+    require(pr["state"]=="open" and not pr["draft"] and pr["base"]["ref"]=="main"
+            and pr["base"]["sha"]==base and branch_head(FIRMWARE,"main")==base
+            and pr["head"]["repo"]["full_name"]==FIRMWARE
+            and pr["head"]["ref"].startswith("hotfix/g3-frontend-lock-"+lock["commit"][:12])
+            and HEX.fullmatch(head),"lock PR source/base changed")
+    files=request(f"/repos/{FIRMWARE}/pulls/{number}/files?per_page=100")
+    require(pr["changed_files"]==1 and len(files)==1 and files[0]["filename"]=="frontend.lock.json"
+            and files[0]["status"]=="modified","automatic merge permits only frontend.lock.json")
+    require(read_firmware_lock(head)==lock,"PR lock differs from verified Release")
+    commit=request(f"/repos/{FIRMWARE}/git/commits/{head}")
+    require([x["sha"] for x in commit["parents"]]==[base],"lock PR must be one commit directly on current main")
+    return pr,commit["tree"]["sha"]
+
+def select_lock_checks(runs,pr):
+    selected={}
+    for r in runs:
+        workflow=r.get("path","").split("@")[0].removeprefix(".github/workflows/")
+        if (workflow not in LOCK_WORKFLOWS or r.get("event")!="pull_request"
+            or r.get("head_sha")!=pr["head"]["sha"] or r.get("head_branch")!=pr["head"]["ref"]
+            or (r.get("head_repository") or {}).get("full_name")!=FIRMWARE):
+            continue
+        if not any(x.get("number")==pr["number"] and x.get("head",{}).get("sha")==pr["head"]["sha"]
+                   and x.get("base",{}).get("sha")==pr["base"]["sha"]
+                   and x.get("base",{}).get("ref")=="main" for x in r.get("pull_requests",[])):
+            continue
+        old=selected.get(workflow)
+        if old is None or (r["run_number"],r.get("run_attempt",1),r["id"])>(old["run_number"],old.get("run_attempt",1),old["id"]):
+            selected[workflow]=r
+    return selected
+
+def auto_merge_lock(url,lock,base,frontend_sha):
+    pr,tree=checked_pr(url,lock,base)
+    head=pr["head"]["sha"]
+    deadline=time.monotonic()+5400
+    while time.monotonic()<deadline:
+        pr,tree_now=checked_pr(url,lock,base)
+        require(pr["head"]["sha"]==head and tree_now==tree,"lock PR changed during checks")
+        require(branch_head(FRONTEND,"main")==frontend_sha,"frontend changed while waiting for lock PR")
+        query=urllib.parse.urlencode({"branch":pr["head"]["ref"],"event":"pull_request","per_page":100})
+        runs=request(f"/repos/{FIRMWARE}/actions/runs?{query}")["workflow_runs"]
+        checks=select_lock_checks(runs,pr)
+        for name,r in checks.items():
+            if r["status"]=="completed":
+                require(r["conclusion"]=="success",f"Lock PR {name} failed: {r['html_url']}")
+        print("Lock PR checks: "+", ".join(f"{k}: {checks[k]['status']}/{checks[k].get('conclusion')}" if k in checks else k+": pending" for k in LOCK_WORKFLOWS),flush=True)
+        if len(checks)==len(LOCK_WORKFLOWS) and all(r["status"]=="completed" and r["conclusion"]=="success" for r in checks.values()):
+            jobs=request(f"/repos/{FIRMWARE}/actions/runs/{checks['build.yml']['id']}/jobs?per_page=100")["jobs"]
+            names={j["name"]:j["conclusion"] for j in jobs}
+            require(names.get("Verify locked frontend dependency")=="success"
+                    and names.get("DAIKIN ESP32 g3 firmware")=="success","G3 firmware or dependency job did not actually pass")
+            if pr.get("mergeable") is True and pr.get("mergeable_state")=="clean":
+                break
+            require(pr.get("mergeable") is not False,"lock PR has merge conflicts")
+        time.sleep(15)
+    else:
+        raise TimeoutError("Lock PR checks or mergeability did not complete; no firmware publication")
+    pr,tree_now=checked_pr(url,lock,base)
+    require(pr["head"]["sha"]==head and tree_now==tree and pr.get("mergeable_state")=="clean"
+            and branch_head(FRONTEND,"main")==frontend_sha,"lock PR or frontend moved before merge")
+    result=request(f"/repos/{FIRMWARE}/pulls/{pr['number']}/merge","PUT",{
+        "sha":head,"merge_method":"merge","commit_title":"build(g3): merge verified frontend dependency lock"})
+    require(result.get("merged") is True and HEX.fullmatch(result.get("sha","")),"GitHub refused lock PR merge")
+    merged=result["sha"]
+    commit=request(f"/repos/{FIRMWARE}/git/commits/{merged}")
+    require([x["sha"] for x in commit["parents"]]==[base,head] and commit["tree"]["sha"]==tree
+            and branch_head(FIRMWARE,"main")==merged and read_firmware_lock(merged)==lock,
+            "main changed during merge; stop publication and inspect the exact merged tree")
+    print(f"Automatically merged verified lock PR {url} -> {merged}",flush=True)
+    return merged
 
 def write_outputs(values):
     output=os.environ.get("GITHUB_OUTPUT")
@@ -199,14 +278,17 @@ def write_outputs(values):
             f.write(f"- Frontend commit: {values['frontend_commit']}\n- Frontend archive SHA-256: {values['frontend_sha256']}\n")
             f.write(f"- Build-relevant frontend change: {values['source_changed']}\n- Firmware lock update required: {values['lock_changed']}\n")
             if values.get("lock_pr_url"): f.write(f"- Lock PR: {values['lock_pr_url']}\n")
-            if values["lock_changed"]: f.write("\n**Firmware compilation is paused. Merge the lock PR, then rerun Publish G3 firmware.**\n")
+            if values["lock_changed"]: f.write("\n**Read-only preflight: a lock update is required. Publish mode automatically validates and merges a lock-only PR.**\n")
             else: f.write("\nFrontend lock is current; firmware build may proceed.\n")
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--preflight",action="store_true",help="check and verify but do not create a lock PR")
+    parser.add_argument("--auto-merge",action="store_true",help="validate and merge only the exact lock PR")
     args=parser.parse_args()
-    current=read_firmware_lock()
+    require(not (args.preflight and args.auto_merge),"preflight cannot merge")
+    base=branch_head(FIRMWARE,"main")
+    current=read_firmware_lock(base)
     frontend_sha=branch_head(FRONTEND,"main")
     paths=changed_frontend_paths(current["commit"],frontend_sha)
     source_changed=any(build_relevant(path) for path in paths)
@@ -215,12 +297,19 @@ def main():
         print("Frontend Release missing; publish mode must build it first.")
         return 0
     target=release_lock(frontend_sha,allow_build=not args.preflight) if source_changed else release_lock(current["commit"])
-    require(branch_head(FRONTEND,"main")==frontend_sha and read_firmware_lock()==current,"source moved; repeat lock check")
+    require(branch_head(FRONTEND,"main")==frontend_sha and branch_head(FIRMWARE,"main")==base and read_firmware_lock(base)==current,"source moved; repeat lock check")
     if target["commit"]==current["commit"]: require(target==current,"immutable frontend Release differs from current lock")
     if not source_changed: print("No build-relevant frontend changes; preserving the current lock.",flush=True)
     changed=target!=current
+    require(not changed or args.preflight or args.auto_merge,"publish requires --auto-merge for a changed lock")
+    if changed and not args.preflight:
+        require(os.environ.get("ESP_REF","main")=="main","a frontend lock change requires ESP32 main")
     pr_url=create_lock_pr(target) if changed and not args.preflight else ""
-    values={"frontend_commit":target["commit"],"frontend_sha256":target["sha256"],"source_changed":source_changed,"lock_changed":changed,"lock_pr_url":pr_url}
+    merged_sha=base
+    if changed and args.auto_merge:
+        merged_sha=auto_merge_lock(pr_url,target,base,frontend_sha)
+        changed=False
+    values={"frontend_commit":target["commit"],"frontend_sha256":target["sha256"],"source_changed":source_changed,"lock_changed":changed,"lock_pr_url":pr_url,"esp_main_commit":merged_sha}
     write_outputs(values)
     print(json.dumps(values,indent=2))
     return 0

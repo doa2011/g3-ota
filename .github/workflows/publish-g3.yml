@@ -26,15 +26,16 @@ concurrency:
   cancel-in-progress: false
 jobs:
   frontend_lock:
-    name: Verify frontend and prepare dependency lock
+    name: Verify frontend and automatically merge tested dependency lock
     if: github.ref == 'refs/heads/main' && github.repository == 'doa2011/g3-ota'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 240
     outputs:
       lock_changed: ${{ steps.pin.outputs.lock_changed }}
       frontend_commit: ${{ steps.pin.outputs.frontend_commit }}
       frontend_sha256: ${{ steps.pin.outputs.frontend_sha256 }}
       lock_pr_url: ${{ steps.pin.outputs.lock_pr_url }}
+      esp_main_commit: ${{ steps.pin.outputs.esp_main_commit }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,16 +43,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Verify frontend Release and propose lock PR
+      - name: Verify frontend Release and merge verified lock-only PR
         id: pin
         env:
           GH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN || github.token }}
           G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
+          ESP_REF: ${{ inputs.esp32_branch }}
           OPERATION: ${{ inputs.operation }}
         run: |
           set -euo pipefail
           args=()
-          if [[ "$OPERATION" == preflight ]]; then args+=(--preflight); fi
+          if [[ "$OPERATION" == preflight ]]; then args+=(--preflight); else args+=(--auto-merge); fi
           python scripts/prepare_frontend_lock.py "${args[@]}"
   build:
     name: Build ESP32 and reuse unchanged verified MCU
@@ -83,6 +85,7 @@ jobs:
           G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
           ESP_REF: ${{ inputs.esp32_branch }}
           MCU_REF: ${{ inputs.mcu_branch }}
+          EXPECTED_ESP_MAIN: ${{ needs.frontend_lock.outputs.esp_main_commit }}
           EXPECTED_FRONTEND_COMMIT: ${{ needs.frontend_lock.outputs.frontend_commit }}
           EXPECTED_FRONTEND_SHA256: ${{ needs.frontend_lock.outputs.frontend_sha256 }}
           OPERATION: ${{ inputs.operation }}
