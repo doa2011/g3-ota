@@ -2,6 +2,14 @@
 
 This repository hosts immutable firmware and resource artifacts for the BRY88BBA15G custom update catalog.
 
+## 一键编译、签名与发布 Dev / One-click Dev publication
+
+打开 [Publish G3 firmware (one click)](https://github.com/doa2011/g3-ota/actions/workflows/publish-g3.yml)，点击 Run workflow，选择 main。默认 operation=publish、ESP32 branch=main、MCU branch 留空，自动匹配 ESP32 的精确 MCU source lock。也可选择 preflight 仅检查来源和兼容关系，不编译、不签名、不发布。
+
+仅允许已经合入各自 main 的源码提交。历史 MCU lock 必须有一个仍指向准确提交的可编译分支；不会擅自改锁或改用最新 MCU。自动调度两端编译并等待成功，然后使用两端仓库的 Manual verified G3 export，ESP32 继续使用原有 g3-dev-signing 环境中的 Key 2，验证实际 CI 二进制、签名和配套关系后，仅更新 Dev manifest，部署 Pages，核对线上两个文件的 SHA256。任一步失败则停止，不将旧版或未签名文件冒充本次发布。已有不可变同提交 Release 必须与新编译字节一致，否则停止，需新源码提交。stable/beta 不改动。
+
+一次性凭证：本仓库 Actions secret G3_CI_DISPATCH_TOKEN 必须可读取两个源码仓库、读取其 Actions 产物并拥有 Actions write 权限，以调度编译和手动导出。ESP32 仓库 g3-dev-signing 环境沿用已有 G3_RELEASE_PRIVATE_KEY。不要将私钥移到 OTA 仓库，不要提交密钥或令牌。现有定时收集流程保留；手动导出的新候选在本次发布前不参与定时收集，后续仍可发布符合既有自动规则的候选版本。需要仅重新部署现有目录时，继续运行 Deploy G3 OTA Pages。
+
 ## Public catalog URL
 
 Once GitHub Pages is enabled with **Settings → Pages → Build and deployment → Source: GitHub Actions**, the development catalog will be served at:

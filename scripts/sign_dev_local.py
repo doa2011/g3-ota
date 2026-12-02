@@ -4,7 +4,7 @@ import argparse, base64, hashlib, json, os, re, subprocess, tempfile, urllib.err
 from pathlib import Path
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from sync_dev import ESP,MCU,api,asset,choose,verified_binary,require
+from sync_dev import ESP,MCU,api,asset,choose,exact_pair,verified_binary,require
 from g3_signing import PUBLIC_HEX,candidate_version,sign,verify,raw_public
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -59,9 +59,13 @@ def main():
     p.add_argument("--key-env",help="Environment variable containing the PEM (for hosted CI secrets)")
     p.add_argument("--branch",default=BRANCH,help="Explicit approved development branch")
     p.add_argument("--check",action="store_true",help="Sign/verify without publishing")
+    p.add_argument("--esp-commit",help="Exact ESP32 commit; requires --mcu-commit")
+    p.add_argument("--mcu-commit",help="Exact locked MCU commit")
     args=p.parse_args()
     key=load_private_key(args.key,args.key_env)
-    pair=choose(api(ESP,"releases?per_page=50"),api(MCU,"releases?per_page=50"))
+    exact=bool(args.esp_commit or args.mcu_commit)
+    require(not exact or bool(args.esp_commit and args.mcu_commit),"both exact commits required")
+    pair=exact_pair(args.esp_commit,args.mcu_commit) if exact else choose(api(ESP,"releases?per_page=50"),api(MCU,"releases?per_page=50"))
     if not pair: print("No compatible candidate");return
     meta,release,mcu,mrelease=pair
     tag="g3-dev-signed-"+meta["commit"]

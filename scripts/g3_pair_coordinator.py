@@ -27,7 +27,10 @@ def exports(repo, kind):
             continue
         if release.get("draft") or not release.get("prerelease"):
             continue
-        result.append(metadata(repo, kind, release))
+        item = metadata(repo, kind, release)
+        if item.get("manual_only"):
+            continue
+        result.append(item)
     return sorted(result, key=lambda item: item["run_id"], reverse=True)
 
 
