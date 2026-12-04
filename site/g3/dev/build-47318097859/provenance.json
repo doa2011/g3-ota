@@ -1,0 +1,81 @@
+{
+  "release_mode": "joint",
+  "esp32": {
+    "schema": 1,
+    "kind": "esp32",
+    "repository": "doa2011/iotcloud-community-firmware",
+    "commit": "77caa5ba82e3455189c7e5fac6efb5b05a052a36",
+    "branch": "feature/g3-album-transitions-20261204",
+    "version": "1.0.0-77caa5",
+    "run_id": 47318097859,
+    "created_at": "2026-12-04T10:40:18Z",
+    "artifact_id": 15831672785,
+    "artifact_digest": "sha256:68ade00dae9b1dc1e3fb71134f4a59d4839b9c973a00017f6f3902884bdefd62",
+    "file": "daikin_BRY88BBA15G.ota.bin.raw",
+    "size": 1353168,
+    "sha256": "71e0ebe2a474cc14c8c4ac21412cbe72fdbbd1079f42033bcfcc0f94c0e6a62d",
+    "screen_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+      "commit": "5a0df9fedf80001d6391167939b38ae0131123d4"
+    },
+    "frontend_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-community-frontend",
+      "commit": "766cb19d3d8d5bdeb0a2031c5cd8877ca7f5234c",
+      "release": "frontend-766cb19d3d8d5bdeb0a2031c5cd8877ca7f5234c",
+      "asset": "frontend.tar.gz",
+      "sha256": "34e8c06db475cb843515ca73cb15458068a33b56630f2cf1148223d69675af71"
+    },
+    "changed_paths": [
+      "BRY88BBA15G/protocol/media_wire.h",
+      "BRY88BBA15G/screen-protocol.lock.json",
+      "BRY88BBA15G/screen_album_policy.h",
+      "BRY88BBA15G/screen_album_policy_json.h",
+      "BRY88BBA15G/screen_config_document.h",
+      "BRY88BBA15G/screen_media.inc",
+      "BRY88BBA15G/tests/config_document.cpp",
+      "frontend.lock.json",
+      "screen-source.lock.json"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "7af805e2ab439be0d6f303035a0e68ab389095de",
+    "manual_only": true
+  },
+  "mcu": {
+    "schema": 1,
+    "kind": "mcu",
+    "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+    "commit": "5a0df9fedf80001d6391167939b38ae0131123d4",
+    "branch": "feature/g3-album-transitions-20261204",
+    "version": "0.0.0-5a0df9",
+    "run_id": 47314753060,
+    "created_at": "2026-12-04T10:19:01Z",
+    "artifact_id": 15829333835,
+    "artifact_digest": "sha256:8259244ab5c609b3c1faa337934e5b71f844f2f957e6a2b71a3f1c1984ce62cb",
+    "file": "screen_firmware.bin",
+    "size": 421888,
+    "sha256": "6ccf59d3a5b7770443776f6135efad9b91e6decde0c988464e876b0f81d47b3d",
+    "screen_lock": null,
+    "frontend_lock": null,
+    "changed_paths": [
+      "docs/album-mode-design.md",
+      "include/album_mode.h",
+      "include/media.h",
+      "protocol/media_wire.h",
+      "src/album_mode.c",
+      "src/media.c",
+      "src/runtime.c",
+      "src/ui.c",
+      "tests/album_mode.c",
+      "tests/core.c",
+      "tests/media_board.c",
+      "tests/media_policy.c",
+      "tests/media_source.c",
+      "tests/ui_render.c"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "d1f054f6e36413c61c0082f9229ad181bf0f697d",
+    "manual_only": true
+  }
+}

@@ -2,32 +2,32 @@
   "schema": 1,
   "model": "BRY88BBA15G",
   "channel": "dev",
-  "build": 47284113561,
+  "build": 47318097859,
   "components": {
     "esp32": {
-      "version": "1.0.0-7af805",
-      "size": 1351472,
-      "sha256": "e0a76101f6c781710f216a6d1390a2f3dc139eeb5fa22ee21372e216e9f22061",
-      "url": "signed-47284113561/daikin_BRY88BBA15G.ota.bin.signed",
+      "version": "1.0.0-77caa5",
+      "size": 1353360,
+      "sha256": "56177a42d354b7098ca3eca2d0a69f5b02ba1c417e81b78a4d056a6446de37b0",
+      "url": "signed-47318097859/daikin_BRY88BBA15G.ota.bin.signed",
       "format": "signed"
     },
     "mcu": {
-      "version": "0.0.0-d1f054",
+      "version": "0.0.0-5a0df9",
       "size": 421888,
-      "sha256": "3c0290cd60f5100570c4aacce413f661a2913f11f1f34845f4cc0d93b9de700a",
-      "url": "build-47284113561/screen_firmware.bin"
+      "sha256": "6ccf59d3a5b7770443776f6135efad9b91e6decde0c988464e876b0f81d47b3d",
+      "url": "build-47318097859/screen_firmware.bin"
     }
   },
   "compatibility": {
-    "esp32_commit": "7af805e2ab439be0d6f303035a0e68ab389095de",
-    "mcu_commit": "d1f054f6e36413c61c0082f9229ad181bf0f697d",
-    "esp32_mcu_source_commit": "d1f054f6e36413c61c0082f9229ad181bf0f697d",
-    "frontend_commit": "2b9e5c033bd07f1dadbe3a361f8063577dd19e30",
-    "frontend_sha256": "b6523aced68e57597b32e73f10ba8697b6efa3b5902a44f7214f31fad6443828",
-    "joint_required": false
+    "esp32_commit": "77caa5ba82e3455189c7e5fac6efb5b05a052a36",
+    "mcu_commit": "5a0df9fedf80001d6391167939b38ae0131123d4",
+    "esp32_mcu_source_commit": "5a0df9fedf80001d6391167939b38ae0131123d4",
+    "frontend_commit": "766cb19d3d8d5bdeb0a2031c5cd8877ca7f5234c",
+    "frontend_sha256": "34e8c06db475cb843515ca73cb15458068a33b56630f2cf1148223d69675af71",
+    "joint_required": true
   },
   "changelog": [
-    "CI-verified independent update; no cross-component contract changed.",
+    "CI-verified joint release; both components satisfy the exact MCU source lock.",
     "ESP32 online install: G3 key 2 signature verified.",
     "MCU and ESP32 artifacts are immutable; the manifest is published last."
   ]
