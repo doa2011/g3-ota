@@ -1,0 +1,73 @@
+{
+  "release_mode": "independent",
+  "esp32": {
+    "schema": 1,
+    "kind": "esp32",
+    "repository": "doa2011/iotcloud-community-firmware",
+    "commit": "a2510dbdc4c2b0061dbf7119dd60748c1aeb1d85",
+    "branch": "feature/g3-sense-weather-performance-20261203",
+    "version": "1.0.0-a2510d",
+    "run_id": 47151395346,
+    "created_at": "2026-12-03T16:30:31Z",
+    "artifact_id": 15747814426,
+    "artifact_digest": "sha256:050b6ee898feea77106c720929d106d99784f2a5b986b0279fda58eb763f2990",
+    "file": "daikin_BRY88BBA15G.ota.bin.raw",
+    "size": 1350448,
+    "sha256": "e9d67745684907e088166f97451aecc7c6469129dc7347c04df320d6b60b8b55",
+    "screen_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+      "commit": "b4a9b74af16af83a035561e506e0b0b0464bb21c"
+    },
+    "frontend_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-community-frontend",
+      "commit": "77afccfdb717f862ed06de38e954ece2bbcfaa45",
+      "release": "frontend-77afccfdb717f862ed06de38e954ece2bbcfaa45",
+      "asset": "frontend.tar.gz",
+      "sha256": "6fbfdeb9ffa939794e1356079142930aab42a3aace539950453114988021d1aa"
+    },
+    "changed_paths": [
+      "BRY88BBA15G/CMakeLists.txt",
+      "BRY88BBA15G/protocol/screen_caps.h",
+      "BRY88BBA15G/screen-protocol.lock.json",
+      "BRY88BBA15G/screen_commands.inc",
+      "BRY88BBA15G/screen_config_backup.inc",
+      "BRY88BBA15G/screen_sense.inc",
+      "BRY88BBA15G/screen_services.inc",
+      "BRY88BBA15G/screen_settings_restore.h",
+      "BRY88BBA15G/tests/appearance_owner.cpp",
+      "BRY88BBA15G/tests/settings_restore_owner.cpp",
+      "frontend.lock.json",
+      "screen-source.lock.json"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "1ee637d792372f124eac9f8716df26d9f3f3d907",
+    "manual_only": false
+  },
+  "mcu": {
+    "schema": 1,
+    "kind": "mcu",
+    "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+    "commit": "76feda0460deb104679dac9fd915741ddcb70ab9",
+    "branch": "feature/g3-sense-weather-performance-20261203",
+    "version": "0.0.0-76feda",
+    "run_id": 47243397365,
+    "created_at": "2026-12-04T01:25:47Z",
+    "artifact_id": 15792137620,
+    "artifact_digest": "sha256:36aa03d5ce18a18d463a90915c86e8c34db6fd7f9f829d74933d3333aac5bb6d",
+    "file": "screen_firmware.bin",
+    "size": 421888,
+    "sha256": "56bd2a5e4ba8edf1443afa371eaa2078b0f9770ed701124ae2e276d4bb4095cd",
+    "screen_lock": null,
+    "frontend_lock": null,
+    "changed_paths": [
+      "platform/swm34s/application.c",
+      "src/ui.c",
+      "tests/ui_render.c"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "b4a9b74af16af83a035561e506e0b0b0464bb21c",
+    "manual_only": false
+  }
+}
