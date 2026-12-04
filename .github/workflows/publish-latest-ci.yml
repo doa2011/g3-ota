@@ -1,0 +1,179 @@
+name: Build or publish G3 from latest successful CI
+run-name: G3 ${{ inputs.mode }} from successful CI
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Test latest frontend or publish existing compatible signed CI pair
+        type: choice
+        options: [test_build, publish_ci]
+        default: test_build
+        required: true
+      esp32_branch:
+        description: ESP32 approved source branch
+        type: string
+        default: main
+        required: true
+      frontend_branch:
+        description: Blank selects newest successful frontend build in test mode
+        type: string
+        default: ''
+      frontend_run_id:
+        description: Optional exact successful CI run ID
+        type: string
+        default: ''
+      esp32_run_id:
+        description: Optional exact successful CI run ID
+        type: string
+        default: ''
+      mcu_run_id:
+        description: Optional exact successful CI run ID
+        type: string
+        default: ''
+      preflight:
+        description: Read-only selection, no build or publication
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: g3-ota-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Select exact successful CI and build test or verify signed pair
+    if: github.ref == 'refs/heads/main' && github.repository == 'doa2011/g3-ota'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    outputs:
+      esp_commit: ${{ steps.select.outputs.esp_commit }}
+      mcu_commit: ${{ steps.select.outputs.mcu_commit }}
+      esp_run: ${{ steps.select.outputs.esp_run }}
+      mcu_run: ${{ steps.select.outputs.mcu_run }}
+      frontend_commit: ${{ steps.select.outputs.frontend_commit }}
+      frontend_sha256: ${{ steps.select.outputs.frontend_sha256 }}
+      mcu_built: ${{ steps.select.outputs.mcu_built }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-signing.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Select verified CI inputs
+        id: select
+        env:
+          GH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN || github.token }}
+          G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          ESP32_BRANCH: ${{ inputs.esp32_branch }}
+          FRONTEND_BRANCH: ${{ inputs.frontend_branch }}
+          FRONTEND_RUN_ID: ${{ inputs.frontend_run_id }}
+          ESP32_RUN_ID: ${{ inputs.esp32_run_id }}
+          MCU_RUN_ID: ${{ inputs.mcu_run_id }}
+          PREFLIGHT: ${{ inputs.preflight }}
+        run: |
+          set -euo pipefail
+          args=(--mode "$MODE" --esp32-branch "$ESP32_BRANCH" --frontend-branch "$FRONTEND_BRANCH" --frontend-run-id "$FRONTEND_RUN_ID" --esp32-run-id "$ESP32_RUN_ID" --mcu-run-id "$MCU_RUN_ID")
+          if [[ "$PREFLIGHT" == true ]]; then args+=(--preflight); fi
+          python scripts/latest_ci.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'test_build' && !inputs.preflight
+        with:
+          name: g3-latest-ci-test-firmware
+          path: candidate-output/
+          if-no-files-found: error
+          retention-days: 30
+  catalog:
+    name: Persist exact signed Dev pair and prepare Pages
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'publish_ci' && !inputs.preflight
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    outputs:
+      build: ${{ steps.verify.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-signing.txt
+      - name: Collect exact pair and verify signed catalog
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ESP_COMMIT: ${{ needs.build.outputs.esp_commit }}
+          MCU_COMMIT: ${{ needs.build.outputs.mcu_commit }}
+          FRONTEND_COMMIT: ${{ needs.build.outputs.frontend_commit }}
+          FRONTEND_SHA256: ${{ needs.build.outputs.frontend_sha256 }}
+        run: |
+          set -euo pipefail
+          test -n "$ESP_COMMIT" && test -n "$MCU_COMMIT"
+          python scripts/sync_dev.py site --esp-commit "$ESP_COMMIT" --mcu-commit "$MCU_COMMIT"
+          python scripts/validate_catalog.py site
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          m=json.loads(Path("site/g3/dev/manifest.json").read_text())
+          assert m["channel"]=="dev" and m["components"]["esp32"]["format"]=="signed"
+          assert m["compatibility"]["esp32_commit"]==os.environ["ESP_COMMIT"]
+          assert m["compatibility"]["mcu_commit"]==os.environ["MCU_COMMIT"]
+          assert m["compatibility"]["esp32_mcu_source_commit"]==os.environ["MCU_COMMIT"]
+          assert m["compatibility"]["frontend_commit"]==os.environ["FRONTEND_COMMIT"]
+          assert m["compatibility"]["frontend_sha256"]==os.environ["FRONTEND_SHA256"]
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              print("build="+str(m["build"]),file=f)
+          PY
+      - name: Persist immutable Dev assets
+        run: |
+          git add site/g3/dev
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'release(g3): publish explicitly requested signed pair'
+            git push origin HEAD:main
+          fi
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: g3-ci-pages-${{ github.run_attempt }}
+          path: site
+  deploy:
+    name: Deploy GitHub Pages and verify live firmware
+    needs: [build, catalog]
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'publish_ci' && !inputs.preflight
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: g3-ci-pages-${{ github.run_attempt }}
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify live catalog and SHA256 of both online assets
+        env:
+          ESP_COMMIT: ${{ needs.build.outputs.esp_commit }}
+          MCU_COMMIT: ${{ needs.build.outputs.mcu_commit }}
+          FRONTEND_COMMIT: ${{ needs.build.outputs.frontend_commit }}
+          FRONTEND_SHA256: ${{ needs.build.outputs.frontend_sha256 }}
+          BUILD: ${{ needs.catalog.outputs.build }}
+          ESP_RUN: ${{ needs.build.outputs.esp_run }}
+          MCU_RUN: ${{ needs.build.outputs.mcu_run }}
+          MCU_BUILT: ${{ needs.build.outputs.mcu_built }}
+        run: python scripts/verify_live_publish.py
