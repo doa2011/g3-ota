@@ -36,7 +36,7 @@ jobs:
           G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
         run: |
           set -euo pipefail
-          python scripts/sync_dev.py site --esp-commit 77caa5ba82e3455189c7e5fac6efb5b05a052a36 --mcu-commit 5a0df9fedf80001d6391167939b38ae0131123d4
+          python scripts/sync_dev.py site --esp-commit c7428ebf67a5c947af5658f3567db95611b5ab63 --mcu-commit 23b418d3de907c36d73dde17da499bad8125aaad
           python scripts/validate_catalog.py site
       - name: Persist temporary Dev catalog
         id: catalog
@@ -47,7 +47,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add site/g3/dev
           if ! git diff --cached --quiet; then
-            git commit -m "release(g3): publish temporary album and Sense candidate"
+            git commit -m "release(g3): publish temporary album baud fix candidate"
             git push origin HEAD:main
           fi
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
@@ -80,12 +80,12 @@ jobs:
           persist-credentials: false
       - name: Verify live OTA manifest and immutable firmware hashes
         env:
-          ESP_COMMIT: 77caa5ba82e3455189c7e5fac6efb5b05a052a36
-          MCU_COMMIT: 5a0df9fedf80001d6391167939b38ae0131123d4
-          FRONTEND_COMMIT: 766cb19d3d8d5bdeb0a2031c5cd8877ca7f5234c
-          FRONTEND_SHA256: 34e8c06db475cb843515ca73cb15458068a33b56630f2cf1148223d69675af71
+          ESP_COMMIT: c7428ebf67a5c947af5658f3567db95611b5ab63
+          MCU_COMMIT: 23b418d3de907c36d73dde17da499bad8125aaad
+          FRONTEND_COMMIT: 462353fa8675ca51c827d06da2b053bd6aaf37c3
+          FRONTEND_SHA256: 1a89959834db8066f177716d1dab1df37d2d16a687c8c8b4a459627dd38649db
           BUILD: ${{ needs.publish.outputs.build }}
-          ESP_RUN: '47318097859'
-          MCU_RUN: '47314753060'
+          ESP_RUN: '47371900460'
+          MCU_RUN: '47369405279'
           MCU_BUILT: 'true'
         run: python scripts/verify_live_publish.py
