@@ -1,0 +1,62 @@
+{
+  "release_mode": "independent",
+  "esp32": {
+    "schema": 1,
+    "kind": "esp32",
+    "repository": "doa2011/iotcloud-community-firmware",
+    "commit": "7af805e2ab439be0d6f303035a0e68ab389095de",
+    "branch": "feature/g3-sense-weather-performance-20261203",
+    "version": "1.0.0-7af805",
+    "run_id": 47284113561,
+    "created_at": "2026-12-04T06:47:47Z",
+    "artifact_id": 15817207459,
+    "artifact_digest": "sha256:0fd2cb36ee843d3637dacb0ca3d2ec09b80524945a52d587185869486a91224e",
+    "file": "daikin_BRY88BBA15G.ota.bin.raw",
+    "size": 1351280,
+    "sha256": "da26d63190a60da74344fa19d8cd795df753716cf407163d794da67f9562e646",
+    "screen_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+      "commit": "d1f054f6e36413c61c0082f9229ad181bf0f697d"
+    },
+    "frontend_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-community-frontend",
+      "commit": "2b9e5c033bd07f1dadbe3a361f8063577dd19e30",
+      "release": "frontend-2b9e5c033bd07f1dadbe3a361f8063577dd19e30",
+      "asset": "frontend.tar.gz",
+      "sha256": "b6523aced68e57597b32e73f10ba8697b6efa3b5902a44f7214f31fad6443828"
+    },
+    "changed_paths": [
+      "BRY88BBA15G/screen_sense.inc",
+      "frontend.lock.json"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "463a810876737a4f3d0b648b14e954ad25c773c0",
+    "manual_only": false
+  },
+  "mcu": {
+    "schema": 1,
+    "kind": "mcu",
+    "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+    "commit": "d1f054f6e36413c61c0082f9229ad181bf0f697d",
+    "branch": "feature/g3-sense-weather-performance-20261203",
+    "version": "0.0.0-d1f054",
+    "run_id": 47264872182,
+    "created_at": "2026-12-04T04:12:43Z",
+    "artifact_id": 15808401679,
+    "artifact_digest": "sha256:66889026e15ce894ce19d2ecf732d3e7c61ef86a6832c115c401146302f7ecb7",
+    "file": "screen_firmware.bin",
+    "size": 421888,
+    "sha256": "3c0290cd60f5100570c4aacce413f661a2913f11f1f34845f4cc0d93b9de700a",
+    "screen_lock": null,
+    "frontend_lock": null,
+    "changed_paths": [
+      "src/sense_animation.c",
+      "tests/sense_animation.c"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "f4ca7b1d6632e96ed4fabe5f41da8e3b4efdfa4f",
+    "manual_only": false
+  }
+}
