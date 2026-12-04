@@ -1,0 +1,91 @@
+name: Publish temporary G3 album OTA
+run-name: Temporary G3 album OTA for Sense and album transitions
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-g3-album-temp.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: g3-ota-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: contains(github.event.head_commit.message, '[g3-album-temp-publish]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pages: write
+    outputs:
+      build: ${{ steps.catalog.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-signing.txt
+      - name: Validate OTA publisher and catalog tests
+        run: python -m unittest discover -s tests -v
+      - name: Collect exact signed CI pair and prepare Dev catalog
+        env:
+          GH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN || github.token }}
+          G3_CI_DISPATCH_TOKEN: ${{ secrets.G3_CI_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          python scripts/sync_dev.py site --esp-commit 77caa5ba82e3455189c7e5fac6efb5b05a052a36 --mcu-commit 5a0df9fedf80001d6391167939b38ae0131123d4
+          python scripts/validate_catalog.py site
+      - name: Persist temporary Dev catalog
+        id: catalog
+        run: |
+          set -euo pipefail
+          BUILD=$(python -c 'import json; print(json.load(open("site/g3/dev/manifest.json"))["build"])')
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/g3/dev
+          if ! git diff --cached --quiet; then
+            git commit -m "release(g3): publish temporary album and Sense candidate"
+            git push origin HEAD:main
+          fi
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: g3-album-temp-pages
+          path: site
+  deploy:
+    needs: publish
+    if: needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: g3-album-temp-pages
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Verify live OTA manifest and immutable firmware hashes
+        env:
+          ESP_COMMIT: 77caa5ba82e3455189c7e5fac6efb5b05a052a36
+          MCU_COMMIT: 5a0df9fedf80001d6391167939b38ae0131123d4
+          FRONTEND_COMMIT: 766cb19d3d8d5bdeb0a2031c5cd8877ca7f5234c
+          FRONTEND_SHA256: 34e8c06db475cb843515ca73cb15458068a33b56630f2cf1148223d69675af71
+          BUILD: ${{ needs.publish.outputs.build }}
+          ESP_RUN: '47318097859'
+          MCU_RUN: '47314753060'
+          MCU_BUILT: 'true'
+        run: python scripts/verify_live_publish.py
