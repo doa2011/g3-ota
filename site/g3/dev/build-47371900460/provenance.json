@@ -1,0 +1,69 @@
+{
+  "release_mode": "joint",
+  "esp32": {
+    "schema": 1,
+    "kind": "esp32",
+    "repository": "doa2011/iotcloud-community-firmware",
+    "commit": "c7428ebf67a5c947af5658f3567db95611b5ab63",
+    "branch": "feature/g3-album-transitions-20261204",
+    "version": "1.0.0-c7428e",
+    "run_id": 47371900460,
+    "created_at": "2026-12-04T16:04:44Z",
+    "artifact_id": 15858509789,
+    "artifact_digest": "sha256:ebaa3bc32ef4323849bafd7acb6a6ddb95d75b9e748385dc1b813b2b6474acbb",
+    "file": "daikin_BRY88BBA15G.ota.bin.raw",
+    "size": 1354464,
+    "sha256": "3d8fdaeab3c786f529857aeb682978fdd9ad91f292b2a325c2950b95a1e08db5",
+    "screen_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+      "commit": "23b418d3de907c36d73dde17da499bad8125aaad"
+    },
+    "frontend_lock": {
+      "schema": 1,
+      "repository": "doa2011/iotcloud-community-frontend",
+      "commit": "462353fa8675ca51c827d06da2b053bd6aaf37c3",
+      "release": "frontend-462353fa8675ca51c827d06da2b053bd6aaf37c3",
+      "asset": "frontend.tar.gz",
+      "sha256": "1a89959834db8066f177716d1dab1df37d2d16a687c8c8b4a459627dd38649db"
+    },
+    "changed_paths": [
+      "BRY88BBA15G/CMakeLists.txt",
+      "BRY88BBA15G/screen_album_rate.h",
+      "BRY88BBA15G/screen_http.inc",
+      "BRY88BBA15G/screen_media.inc",
+      "BRY88BBA15G/screen_transport_gate.h",
+      "BRY88BBA15G/tests/album_rate.cpp",
+      "frontend.lock.json",
+      "screen-source.lock.json"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "77caa5ba82e3455189c7e5fac6efb5b05a052a36",
+    "manual_only": false
+  },
+  "mcu": {
+    "schema": 1,
+    "kind": "mcu",
+    "repository": "doa2011/iotcloud-bry88bba15g-screenmcu",
+    "commit": "23b418d3de907c36d73dde17da499bad8125aaad",
+    "branch": "feature/g3-album-transitions-20261204",
+    "version": "0.0.0-23b418",
+    "run_id": 47369405279,
+    "created_at": "2026-12-04T15:51:17Z",
+    "artifact_id": 15858844083,
+    "artifact_digest": "sha256:1210353418bfe57ab7109e67ccf13814021d0845a55be2bfbb249ddd9bf0f2a3",
+    "file": "screen_firmware.bin",
+    "size": 421888,
+    "sha256": "c9fe3c41bce9c7b1c05c34cd6826c4f604d44a7f1cd589224b3d4b2ae594f50c",
+    "screen_lock": null,
+    "frontend_lock": null,
+    "changed_paths": [
+      "docs/album-mode-design.md",
+      "platform/swm34s/media_board.inc",
+      "tests/media_board.c"
+    ],
+    "impact_unknown": false,
+    "impact_compare_base": "5a0df9fedf80001d6391167939b38ae0131123d4",
+    "manual_only": false
+  }
+}
