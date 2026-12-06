@@ -54,7 +54,11 @@ def changed_frontend_paths(locked_commit,current_commit):
     require(result.get("status") in ("ahead","identical") and result.get("behind_by")==0,"frontend lock is not an ancestor of main; refusing an ambiguous comparison")
     if result.get("too_large"): return ["<comparison-too-large>"]
     files=result.get("files") or []
-    require(result.get("ahead_by",0)==0 or bool(files),"frontend comparison returned no changed paths; refusing to assume no UI changes")
+    if result.get("ahead_by",0)>0 and not files:
+        # Merge commits can advance main without changing its file tree.
+        old=request(f"/repos/{FRONTEND}/git/commits/{locked_commit}")
+        new=request(f"/repos/{FRONTEND}/git/commits/{current_commit}")
+        require(old["tree"]["sha"]==new["tree"]["sha"],"frontend comparison omitted changed paths; refusing to assume no UI changes")
     if len(files) >= 300: return ["<comparison-truncated>"]
     return [path for item in files for path in (item["filename"],item.get("previous_filename")) if path]
 
