@@ -1,10 +1,25 @@
 import io, json, sys, tarfile, hashlib
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import prepare_frontend_lock as p
 
 class FrontendLockTests(TestCase):
+    def test_merge_only_frontend_advance_requires_equal_trees(self):
+        old,new="a"*40,"b"*40
+        def request(path):
+            if "/compare/" in path: return {"status":"ahead","behind_by":0,"ahead_by":2,"files":[]}
+            return {"tree":{"sha":"c"*40}}
+        with patch.object(p,"request",side_effect=request):
+            self.assertEqual(p.changed_frontend_paths(old,new),[])
+        def mismatch(path):
+            result=request(path)
+            if "/git/commits/" in path and path.endswith(new): result={"tree":{"sha":"d"*40}}
+            return result
+        with patch.object(p,"request",side_effect=mismatch):
+            with self.assertRaisesRegex(ValueError,"omitted changed paths"):
+                p.changed_frontend_paths(old,new)
     def test_docs_only_does_not_rebuild(self):
         for path in ("README.md","docs/usage.md","LICENSE"):
             self.assertFalse(p.build_relevant(path),path)
